@@ -1,5 +1,5 @@
 // "Copy details": a checklist of what offload does with the card, one row per drive.
-import { ACTIVE, bytes, esc, icon, plural, setHTML } from "./util.js";
+import { ACTIVE, bytes, esc, icon, joinPath, plural, setHTML } from "./util.js";
 import { phase } from "./hero.js";
 
 const mark = {
@@ -17,6 +17,21 @@ function row(key, state, title, detail = "", progress = null, note = "", barTone
   return `<li class="step ${state}" data-key="${esc(key)}">${mark[state]}
     <div class="step-body"><div class="step-line"><span class="step-title">${title}</span><span class="step-detail num">${detail}</span></div>
     ${bar}${note ? `<div class="step-note">${note}</div>` : ""}</div></li>`;
+}
+
+/** Where the shoot's folder is on each drive: "Photos > 2026 > 2026-12-21_Lake trip". */
+function savedTo(j) {
+  if (!j.open_path) return "";
+  const ok = j.dests.filter((d) => d.ok);
+  const norm = (p) => String(p).replace(/[\\/]+$/, "");
+  const base = ok.find((d) => j.open_path.toLowerCase().startsWith(norm(d.path).toLowerCase()));
+  if (!base) return "";
+  const rel = j.open_path.slice(norm(base.path).length).replace(/^[\\/]+/, "");
+  const parts = rel ? rel.split(/[\\/]/) : [];
+  const finished = !ACTIVE.includes(j.state);
+  const rows = ok.map((d) => `<div class="saved-row" title="${esc(joinPath(d.path, parts.join("/")))}">
+    ${icon("folder")}<span><b>${esc(d.name)}</b>${parts.map((x) => ` <i>\u203a</i> ${esc(x)}`).join("")}</span></div>`);
+  return `<div class="saved-to"><h3>${finished ? "Saved to" : "Saving to"}</h3>${rows.join("")}</div>`;
 }
 
 const driveName = (d) => `${esc(d.name)}${d.drive ? ` <span class="muted">(${esc(d.drive)})</span>` : ""}`;
@@ -72,7 +87,7 @@ function jobDetails(j, card) {
     <ul>${j.errors.map((e) => `<li>${esc(e)}</li>`).join("")}</ul></details>` : "";
   return `${head("Copy details", percent, facts.join(" \u00b7 "))}
     <div class="overall"><div class="bar ${good ? "good" : copying ? "live" : j.state === "scanning" || j.state === "queued" ? "wait" : ""}"><i style="width:${j.percent}%"></i></div></div>
-    <ul class="steps">${rows.join("")}</ul>${errors}`;
+    <ul class="steps">${rows.join("")}</ul>${errors}${j.state === "scanning" || j.state === "queued" ? "" : savedTo(j)}`;
 }
 
 function cardDetails(s, card) {

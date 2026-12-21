@@ -328,7 +328,14 @@ select.input { padding-right: 30px; }
 
 /* ----- dashboard: copy details ------------------------------------------------------------------ */
 .split { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.details { padding-bottom: 10px; min-height: 100%; }
+.details { display: flex; flex-direction: column; padding-bottom: 10px; min-height: 100%; }
+.saved-to { margin: auto 20px 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.saved-to h3 { margin: 0 0 6px; color: var(--muted); font: 600 11.5px var(--font); letter-spacing: 0.06em; text-transform: uppercase; }
+.saved-row { display: flex; align-items: center; gap: 9px; padding: 5px 0; min-width: 0; color: var(--muted); font-size: 13px; }
+.saved-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.saved-row b { color: var(--text); font-weight: 600; }
+.saved-row i { color: var(--faint); font-style: normal; margin: 0 2px; }
+.saved-row .i { width: 16px; height: 16px; color: var(--blue-hi); }
 .head-right { color: var(--muted); font-weight: 600; }
 .panel-sub { margin: 4px 20px 0; color: var(--muted); font-size: 12.5px; }
 .overall { padding: 14px 20px 6px; }
