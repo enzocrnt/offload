@@ -91,6 +91,13 @@ class NamingTests(unittest.TestCase):
         items = plan([mf("DCIM/100CANON/IMG_0001.JPG"), mf("DCIM/101CANON/IMG_0001.JPG")], r)
         self.assertEqual([i.rel.name for i in items], ["IMG_0001.JPG", "IMG_0001_2.JPG"])
 
+    def test_numbers_follow_capture_time_and_pairs_share_one(self):
+        r = Renderer("", "{shoot}_{seq:04d}", shoot="Grad")
+        files = [mf("DCIM/IMG_0002.JPG", taken=datetime(2026, 12, 21, 15)),
+                 mf("DCIM/IMG_0001.CR3", taken=datetime(2026, 12, 21, 14)),
+                 mf("DCIM/IMG_0001.JPG", taken=datetime(2026, 12, 21, 14))]
+        self.assertEqual([str(i.rel) for i in plan(files, r)], ["Grad_0002.JPG", "Grad_0001.CR3", "Grad_0001.JPG"])
+
     def test_unknown_placeholder(self):
         with self.assertRaises(ValueError):
             Renderer("{nope}", "{original}").relpath(mf("DCIM/IMG_0001.JPG"))

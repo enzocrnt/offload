@@ -49,7 +49,7 @@ D:\Photos\2026\2026-12-21_Graduation\Photos\20261221-143005_EOS-R6_IMG_0001.CR3
 - The capture time and camera come from each file's EXIF data (JPEG, CR3, CR2, NEF, ARW, DNG, RAF, ORF, RW2…), and from ffprobe for videos.
 - RAW + JPEG pairs (and sidecars like `.XMP` or Sony `.XML`) get matching names.
 - Photos taken before 4 AM count as the previous day, so a late event stays in one folder.
-- Change the pattern in Settings with `{date}`, `{day}`, `{shoot}`, `{camera}`, `{kind}`, `{original}` and `{card}`.
+- Change the pattern in Settings with `{date}`, `{day}`, `{shoot}`, `{camera}`, `{kind}`, `{original}`, `{seq}` and `{card}`. `{shoot}_{seq:04d}` gives `Graduation_0001.JPG`, numbered in the order the photos were taken.
 
 ## Phone alerts
 
