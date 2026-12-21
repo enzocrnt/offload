@@ -213,6 +213,8 @@ export function addDrive(path = "", info = {}) {
   draft.destinations.push(d);
   return d;
 }
+  const on = draft.destinations.filter((x) => x.enabled !== false && String(x.path).trim()).length;
+  if (path && on > 0 && Number(draft.min_copies) >= on) draft.min_copies = Math.min(5, on + 1);
 
 /** The folders other drives already use, so the picker can say so. */
 const usedBy = (except) => draft.destinations.filter((d) => d !== except && String(d.path).trim()).map((d) => ({ name: d.name, path: d.path }));
@@ -246,6 +248,8 @@ onAction("remove-drive", async (el) => {
 onAction("copies", (el) => {
   draft.min_copies = Math.max(1, Math.min(5, Number(draft.min_copies) + Number(el.dataset.step)));
   redraw();
+  const on = draft.destinations.filter((x) => x.enabled !== false && String(x.path).trim()).length;
+  draft.min_copies = Math.max(1, Math.min(Number(draft.min_copies), on));
 });
 onAction("discard", () => {
   load(saved);

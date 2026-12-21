@@ -29,7 +29,9 @@ class Config:
     kind_folders: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_KIND_FOLDERS))
     # Put RAW files (and their sidecars) in their own {kind} folder instead of with the JPGs.
     separate_raw: bool = False
-    min_copies: int = 2
+    # Checked copies each file needs before the card is safe to format. One backup folder is
+    # the simple start; adding a second drive in Settings makes it two.
+    min_copies: int = 1
     # Two folders on the same physical drive only count as one copy.
     separate_drives: bool = True
     auto_start: bool = True

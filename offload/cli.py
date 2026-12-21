@@ -53,8 +53,9 @@ def cmd_run(args) -> int:
     cfg = _load(args)
     if args.dest:
         cfg.destinations = [Destination(f"Drive {i + 1}", Path(p)) for i, p in enumerate(args.dest)]
+        cfg.min_copies = len(cfg.destinations)  # every folder named here gets a checked copy
     if not cfg.destinations:
-        _say("Where should copies go? Pass --dest (twice for two drives) or run: python -m offload init --dest D:\\Photos --dest E:\\Backup")
+        _say("Where should copies go? Pass --dest, or run: python -m offload init --dest D:\\Photos")
         return 2
     if args.min_copies:
         cfg.min_copies = args.min_copies
@@ -123,6 +124,7 @@ def cmd_init(args) -> int:
         return 1
     names = ["Photos", "Backup"] + [f"Drive {i}" for i in range(3, 10)]
     cfg = Config(destinations=[Destination(names[i], Path(p).expanduser().resolve()) for i, p in enumerate(args.dest)])
+    cfg.min_copies = min(len(cfg.destinations), 5)  # a copy on every drive named here
     if args.topic:
         cfg.ntfy_topic = args.topic
     config_mod.save(cfg, path)
@@ -175,6 +177,7 @@ def cmd_demo(args) -> int:
             destinations=[Destination("Photos", base / "Drive A" / "Photos"),
                           Destination("Backup", base / "Drive B" / "Backup")],
             separate_drives=False,  # both "drives" are folders on this disk
+            min_copies=2,  # the demo shows off copying to two drives at once
             demo_read_speed=args.speed,
             path=cfg_path,
         )

@@ -94,7 +94,7 @@ class JobTests(Temp):
         super().setUp()
         self.card_dir = make_fake_card(self.tmp / "EOS_DIGITAL", photos=3, raw_mb=0.2, videos=1)
         self.cfg = Config(destinations=[Destination("Photos", self.tmp / "A"), Destination("Backup", self.tmp / "B")],
-                          separate_drives=False)
+                          separate_drives=False, min_copies=2)
         self.card = card_for_path(self.card_dir)
 
     def status(self, cfg=None):
@@ -148,14 +148,14 @@ class JobTests(Temp):
         blocker = self.tmp / "not-a-folder"
         blocker.write_text("x")
         cfg = Config(destinations=[Destination("Photos", self.tmp / "A"), Destination("Backup", blocker / "B")],
-                     separate_drives=False)
+                     separate_drives=False, min_copies=2)
         job = Job(self.card, cfg).run()
         self.assertEqual(job.state, "partial", job.message)
         self.assertIn("Backup", job.message)
         self.assertFalse(self.status(cfg)["safe"])
 
     def test_two_folders_on_one_drive_count_once(self):
-        cfg = Config(destinations=self.cfg.destinations, separate_drives=True)
+        cfg = Config(destinations=self.cfg.destinations, separate_drives=True, min_copies=2)
         job = Job(self.card, cfg).run()
         self.assertEqual(job.state, "partial")
         self.assertIn("different drives", job.message)
