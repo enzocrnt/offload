@@ -26,13 +26,15 @@ Every photographer has wondered, holding a card over the format button, *"did I 
 
 ## Install
 
-You need **Python 3.11 or newer** ([python.org/downloads](https://www.python.org/downloads/); on Windows, tick *Add python.exe to PATH*). Then, in a terminal:
+You need **Python 3.11 or newer** ([python.org/downloads](https://www.python.org/downloads/); on Windows, tick *Add python.exe to PATH* in the installer). Then, in PowerShell (Windows) or Terminal (Mac):
 
 ```
-pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"
+python -m pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"
 ```
 
-On macOS and Linux, use `pip3` if `pip` isn't found. Prefer not to install anything? Download the ZIP from the green **Code** button, unzip it, open a terminal in that folder and use `python -m offload` wherever this page says `offload`.
+On macOS and Linux, type `python3` instead of `python`, here and below. On Windows, `py` works too if `python` isn't found.
+
+Prefer not to install anything? Download the ZIP from the green **Code** button, unzip it, open a terminal in that folder and use the same commands.
 
 offload runs entirely on your computer. Nothing is uploaded, and the dashboard only listens on `127.0.0.1`, so other devices and websites can't reach it.
 
@@ -41,7 +43,7 @@ offload runs entirely on your computer. Nothing is uploaded, and the dashboard o
 Just want a look? The [online demo](https://enzocrnt.github.io/offload/demo/) plays a recorded run right in your browser. To run it yourself:
 
 ```
-offload demo
+python -m offload demo
 ```
 
 This makes a fake Canon card with 24 photos (JPG + RAW) and 2 clips, plus two pretend "drives" in a `demo` folder, and opens the dashboard. Plug in the demo card and watch it copy, check and turn green. Then try **Shoot 3 more photos** (only the new ones get copied), **Pull out the card**, plugging it back in (it remembers the card is already backed up), or **Stop** in the middle of a copy. The demo never touches real cards.
@@ -51,12 +53,12 @@ This makes a fake Canon card with 24 photos (JPG + RAW) and 2 clips, plus two pr
 ## Use it with your cards
 
 ```
-offload
+python -m offload
 ```
 
 The first time, open **Settings** and click **Add a backup drive** to pick where copies go, ideally two different drives (say, an external SSD and a second internal drive). Then leave the dashboard open: when a card with a `DCIM` folder is plugged in, offload starts on its own, and when it's done you'll hear a chime and see **safe to format**.
 
-You can also save your drives from the terminal: `offload init --dest "D:\Photos" --dest "E:\Backup"` on Windows, or `offload init --dest /Volumes/SSD/Photos --dest ~/Pictures/Backup` on a Mac.
+You can also save your drives from the terminal: `python -m offload init --dest "D:\Photos" --dest "E:\Backup"` on Windows, or `python3 -m offload init --dest /Volumes/SSD/Photos --dest ~/Pictures/Backup` on a Mac.
 
 ## The dashboard
 
@@ -116,15 +118,15 @@ Install the free [ntfy](https://ntfy.sh) app and subscribe to a hard-to-guess to
 
 | Command | What it does |
 | --- | --- |
-| `offload` | Open the dashboard and watch for cards |
-| `offload demo` | Try it with a fake card |
-| `offload run E: --shoot "Graduation"` | Offload a card from the terminal |
-| `offload status E:` | Is this card safe to format? Exit code 0 means yes |
-| `offload cards` | List cards that are plugged in |
-| `offload init --dest D:\Photos --dest E:\Backup` | Save your backup drives |
-| `offload fake-card <folder>` | Make a fake card for testing |
+| `python -m offload` | Open the dashboard and watch for cards |
+| `python -m offload demo` | Try it with a fake card |
+| `python -m offload run E: --shoot "Graduation"` | Offload a card from the terminal |
+| `python -m offload status E:` | Is this card safe to format? Exit code 0 means yes |
+| `python -m offload cards` | List cards that are plugged in |
+| `python -m offload init --dest D:\Photos --dest E:\Backup` | Save your backup drives |
+| `python -m offload fake-card <folder>` | Make a fake card for testing |
 
-On a Mac or Linux, cards are found in `/Volumes` or `/media`, so use the card's folder instead of `E:`.
+On a Mac or Linux, use `python3`, and the card's folder in `/Volumes` or `/media` instead of `E:`. If the `offload` command is on your PATH, `offload demo` and the rest work too.
 
 ## Develop
 
