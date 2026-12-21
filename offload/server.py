@@ -11,9 +11,9 @@ import webbrowser
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
-from . import notify, thumbs
+from . import browse, notify, thumbs
 from .app import App
 
 WEB = Path(__file__).parent / "web"
@@ -81,6 +81,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json(self.app.snapshot())
         elif path == "/api/history":
             self._json(self.app.history_snapshot())
+        elif path == "/api/browse":
+            where = (parse_qs(urlparse(self.path).query).get("path") or [""])[0]
+            try:
+                self._json(browse.listing(where) if where else browse.places())
+            except ValueError as e:
+                self._json({"error": str(e)}, 400)
         elif re.fullmatch(r"/api/thumb/[0-9a-f]{16}\.jpg", path):
             self._thumb(path.rsplit("/", 1)[-1][:-4])
         elif path in ("/", "/index.html"):
@@ -112,6 +118,8 @@ class Handler(BaseHTTPRequestHandler):
             elif route == "/api/next-shoot":
                 app.set_next_shoot(str(body.get("shoot") or ""))
                 self._json({"ok": True, "next_shoot": app.next_shoot, "next_folder": app.folder_preview(app.next_shoot)})
+            elif route == "/api/mkdir":
+                self._json({"ok": True, "path": browse.make_folder(str(body.get("parent") or ""), str(body.get("name") or ""))})
             elif route == "/api/rename":
                 self._json({"ok": True, **app.rename_shoot(str(body.get("job_id")), str(body.get("shoot") or ""))})
             elif route == "/api/eject":
