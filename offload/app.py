@@ -12,11 +12,25 @@ from . import config as config_mod
 from . import fakecard, thumbs
 from .cards import Card, CardWatcher
 from .config import Config, Destination
-from .job import ACTIVE, Job
+from .history import JsonLog
+from .job import ACTIVE, Job, human_bytes
 from .ledger import Ledger, card_status
 from .media import MediaFile
 from .paths import home
 from .planner import Renderer
+
+
+def took(seconds: float) -> str:
+    s = max(1, round(seconds))
+    if s < 60:
+        return f"{s} s"
+    if s < 3600:
+        return f"{s // 60} min {s % 60} s" if s % 60 else f"{s // 60} min"
+    return f"{s // 3600} h {s % 3600 // 60} min"
+
+
+def _names(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
 def _kind_folders(data, current: dict[str, str]) -> dict[str, str]:
@@ -47,6 +61,12 @@ class App:
             exclude=lambda: [d.path for d in self.cfg.destinations],
         )
         self.worker = threading.Thread(target=self._work, daemon=True, name="offload-worker")
+        self.history = JsonLog(home() / "history.jsonl", keep=500)  # finished offloads
+        self.activity = JsonLog(home() / "activity.jsonl", keep=300)  # the live feed
+
+    def log(self, text: str, level: str = "info", card: Card | None = None) -> None:
+        """Add a line to the activity feed. level: info, ok, warn or error."""
+        self.activity.add({"level": level, "text": text, "card": card.label if card else None})
 
     def start(self) -> None:
         self.watcher.start()
@@ -57,10 +77,19 @@ class App:
         with self.lock:
             self.cards[card.id] = {"card": card, "present": True, "status": None,
                                    "checking": True, "inserted": time.time(), "removed": None}
+        self.log(f"{card.label} plugged in", card=card)
         threading.Thread(target=self._arrived, args=(card.id,), daemon=True).start()
 
     def _arrived(self, card_id: str) -> None:
         status = self.check(card_id)
+        card = self.cards[card_id]["card"]
+        if status and status["empty"]:
+            self.log(f"{card.label} has no photos or videos on it", card=card)
+        elif status and status["safe"]:
+            self.log(f"{card.label} is already backed up: safe to format", "ok", card)
+        elif status:
+            self.log(f"{card.label}: {status['missing_count']} files ({human_bytes(status['missing_bytes'])}) "
+                     f"aren't backed up yet", card=card)
         cfg = self.cfg
         if status and not status["safe"] and not status["empty"] and cfg.auto_start \
                 and any(d.enabled for d in cfg.destinations):
@@ -71,9 +100,14 @@ class App:
             entry = self.cards.get(card.id)
             if entry:
                 entry["present"], entry["removed"] = False, time.time()
+            busy = any(j.card.id == card.id and j.state in ("scanning", "copying") for j in self.jobs)
             for job in self.jobs:
                 if job.card.id == card.id and job.state == "queued":
                     job.cancel()
+        if busy:
+            self.log(f"{card.label} was removed while it was being copied", "warn", card)
+        else:
+            self.log(f"{card.label} removed", card=card)
 
     def check(self, card_id: str) -> dict | None:
         with self.lock:
@@ -125,13 +159,58 @@ class App:
     def _work(self) -> None:
         while True:
             job = self.queue.get()
-            job.run()
+            seen = [job.state]
+
+            def update(j: Job) -> None:
+                if j.state != seen[0]:
+                    seen[0] = j.state
+                    if j.state == "copying":
+                        drives = [d["name"] for d in j.dests if d["ok"]]
+                        if j.files_total:
+                            self.log(f"Copying {j.files_total} files ({human_bytes(j.bytes_total)}) from "
+                                     f"{j.card.label} to {_names(drives)}", card=j.card)
+
+            job.run(update)
+            if job.started:
+                self._finished(job)
             with self.lock:
                 entry = self.cards.get(job.card.id)
                 if entry and job.status is not None:
                     entry["status"] = job.status
             if entry and entry["present"] and job.status is None:
                 self.check(job.card.id)
+
+    def _finished(self, job: Job) -> None:
+        s = job.snapshot()
+        label = job.card.label
+        if s["state"] == "done":
+            copied = s["files_done"] - s["files_failed"]
+            if copied:
+                self.log(f"{label} is safe to format. Copied {copied} files ({human_bytes(s['bytes_done'])}) "
+                         f"in {took(s['elapsed'] or 0)}", "ok", job.card)
+            else:
+                self.log(f"{label} was already backed up: safe to format", "ok", job.card)
+        elif s["state"] == "cancelled":
+            self.log(f"Stopped copying {label}. {s['message']}", card=job.card)
+        else:
+            self.log(f"{label}: {s['message']}", "warn" if s["state"] == "partial" else "error", job.card)
+
+        record = {k: s[k] for k in (
+            "id", "card_id", "card_label", "shoot", "state", "message", "files_total", "files_done",
+            "files_failed", "files_already", "bytes_total", "bytes_done", "started", "finished", "elapsed",
+            "avg_speed", "stats", "cameras", "open_path", "error_count", "errors")}
+        record["dests"] = [{k: d[k] for k in ("name", "path", "drive", "ok", "error", "copied", "failed")}
+                           for d in s["dests"]]
+        photos = [e["thumb"] for e in s["recent"] if e["kind"] == "photos" and e["thumb"]]
+        record["cover"] = photos[-1] if photos else None
+        record["safe"] = bool(s["status"] and s["status"]["safe"])
+        self.history.add(record)
+
+    def history_snapshot(self) -> dict:
+        return {
+            "offloads": [{**r, "cover_ready": thumbs.has(r.get("cover"))} for r in self.history.newest(200)],
+            "activity": self.activity.newest(300),
+        }
 
     # ----- what the page sees ------------------------------------------------------
     def _destinations(self) -> list[dict]:
@@ -174,6 +253,7 @@ class App:
             "jobs": jobs[:12],
             "destinations": self._destinations(),
             "settings": self.settings(),
+            "activity": self.activity.newest(40),
             "demo": self._demo_state(),
             "time": now,
         }
@@ -228,6 +308,7 @@ class App:
 
         config_mod.save(new)
         self.cfg = new
+        self.log("Settings saved")
         return self.settings()
 
     def preview_name(self, data: dict) -> str:

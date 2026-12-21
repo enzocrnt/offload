@@ -79,6 +79,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/state":
             self._json(self.app.snapshot())
+        elif path == "/api/history":
+            self._json(self.app.history_snapshot())
         elif re.fullmatch(r"/api/thumb/[0-9a-f]{16}\.jpg", path):
             self._thumb(path.rsplit("/", 1)[-1][:-4])
         elif path in ("/", "/index.html"):
