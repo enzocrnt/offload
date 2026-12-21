@@ -1,0 +1,267 @@
+"""What the dashboard shows: cards, jobs and drives, kept up to date in the background."""
+from __future__ import annotations
+
+import queue
+import re
+import shutil
+import threading
+import time
+from pathlib import Path
+
+from . import config as config_mod
+from . import fakecard
+from .cards import Card, CardWatcher
+from .config import Config, Destination
+from .job import ACTIVE, Job
+from .ledger import Ledger, card_status
+from .media import MediaFile
+from .paths import home
+from .planner import Renderer
+
+
+class App:
+    def __init__(self, cfg: Config, demo_dir: Path | None = None):
+        self.cfg = cfg
+        self.demo_dir = demo_dir
+        self.lock = threading.RLock()
+        self.cards: dict[str, dict] = {}
+        self.jobs: list[Job] = []
+        self.queue: "queue.Queue[Job]" = queue.Queue()
+        self.watcher = CardWatcher(
+            self._on_insert, self._on_remove,
+            extra=lambda: list(self.cfg.extra_paths),
+            exclude=lambda: [d.path for d in self.cfg.destinations],
+        )
+        self.worker = threading.Thread(target=self._work, daemon=True, name="offload-worker")
+
+    def start(self) -> None:
+        self.watcher.start()
+        self.worker.start()
+
+    # ----- cards ----------------------------------------------------------------
+    def _on_insert(self, card: Card) -> None:
+        with self.lock:
+            self.cards[card.id] = {"card": card, "present": True, "status": None,
+                                   "checking": True, "inserted": time.time(), "removed": None}
+        threading.Thread(target=self._arrived, args=(card.id,), daemon=True).start()
+
+    def _arrived(self, card_id: str) -> None:
+        status = self.check(card_id)
+        cfg = self.cfg
+        if status and not status["safe"] and not status["empty"] and cfg.auto_start and cfg.destinations:
+            self.start_job(card_id)
+
+    def _on_remove(self, card: Card) -> None:
+        with self.lock:
+            entry = self.cards.get(card.id)
+            if entry:
+                entry["present"], entry["removed"] = False, time.time()
+            for job in self.jobs:
+                if job.card.id == card.id and job.state == "queued":
+                    job.cancel()
+
+    def check(self, card_id: str) -> dict | None:
+        with self.lock:
+            entry = self.cards.get(card_id)
+            if not entry:
+                return None
+            entry["checking"] = True
+        card = entry["card"]
+        try:
+            status = card_status(card.root, Ledger(card.id, card.label), self.cfg.min_copies, self.cfg.separate_drives)
+        except OSError:
+            status = None
+        with self.lock:
+            entry["status"], entry["checking"] = status, False
+        return status
+
+    # ----- jobs ------------------------------------------------------------------
+    def start_job(self, card_id: str, shoot: str = "") -> Job | None:
+        with self.lock:
+            entry = self.cards.get(card_id)
+            if not entry or not entry["present"]:
+                return None
+            for job in self.jobs:
+                if job.card.id == card_id and job.state in ACTIVE:
+                    return job
+            job = Job(entry["card"], self.cfg, shoot)
+            self.jobs.insert(0, job)
+            del self.jobs[25:]
+        self.queue.put(job)
+        return job
+
+    def cancel_job(self, job_id: str) -> bool:
+        with self.lock:
+            for job in self.jobs:
+                if job.id == job_id and job.state in ACTIVE:
+                    job.cancel()
+                    return True
+        return False
+
+    def job(self, job_id: str) -> Job | None:
+        with self.lock:
+            return next((j for j in self.jobs if j.id == job_id), None)
+
+    def _work(self) -> None:
+        while True:
+            job = self.queue.get()
+            job.run()
+            with self.lock:
+                entry = self.cards.get(job.card.id)
+                if entry and job.status is not None:
+                    entry["status"] = job.status
+            if entry and entry["present"] and job.status is None:
+                self.check(job.card.id)
+
+    # ----- what the page sees ------------------------------------------------------
+    def _destinations(self) -> list[dict]:
+        out, devices = [], {}
+        for d in self.cfg.destinations:
+            info = {"name": d.name, "path": str(d.path), "connected": False,
+                    "free": None, "total": None, "warning": None}
+            anchor = Path(d.path.anchor) if d.path.anchor else d.path
+            try:
+                if anchor.exists():
+                    probe = d.path if d.path.exists() else anchor
+                    usage = shutil.disk_usage(probe)
+                    info.update(connected=True, free=usage.free, total=usage.total)
+                    dev = probe.stat().st_dev
+                    if self.cfg.separate_drives and dev in devices:
+                        info["warning"] = f"Same drive as {devices[dev]}: only counts as one copy"
+                    devices.setdefault(dev, d.name)
+            except OSError:
+                pass
+            out.append(info)
+        return out
+
+    def snapshot(self) -> dict:
+        now = time.time()
+        with self.lock:
+            for cid in [c for c, e in self.cards.items() if not e["present"] and now - e["removed"] > 8]:
+                if not any(j.card.id == cid and j.state in ACTIVE for j in self.jobs):
+                    del self.cards[cid]
+            jobs = [j.snapshot() for j in self.jobs]
+            cards = []
+            for cid, e in sorted(self.cards.items(), key=lambda kv: -kv[1]["inserted"]):
+                latest = next((j for j in jobs if j["card_id"] == cid), None)
+                cards.append({**e["card"].as_dict(), "present": e["present"], "checking": e["checking"],
+                              "status": e["status"], "job": latest})
+        return {
+            "cards": cards,
+            "jobs": jobs[:12],
+            "destinations": self._destinations(),
+            "settings": self.settings(),
+            "demo": self._demo_state(),
+            "time": now,
+        }
+
+    # ----- settings -----------------------------------------------------------------
+    def settings(self) -> dict:
+        c = self.cfg
+        return {
+            "destinations": [{"name": d.name, "path": str(d.path)} for d in c.destinations],
+            "folder": c.folder, "file": c.file, "day_starts_at": c.day_starts_at,
+            "min_copies": c.min_copies, "separate_drives": c.separate_drives,
+            "auto_start": c.auto_start, "ntfy_topic": c.ntfy_topic,
+            "config_path": str(c.path) if c.path else None,
+        }
+
+    def update_settings(self, data: dict) -> dict:
+        dests, names = [], set()
+        for i, d in enumerate(data.get("destinations") or []):
+            path = str(d.get("path") or "").strip().strip('"')
+            if not path:
+                continue
+            name = str(d.get("name") or "").strip() or f"Drive {i + 1}"
+            if name.lower() in names:
+                raise ValueError(f"Two drives are both called {name!r}. Give each a different name.")
+            names.add(name.lower())
+            if not Path(path).is_absolute():
+                raise ValueError(f"Use a full path for {name}, like D:\\Photos")
+            dests.append(Destination(name, Path(path)))
+
+        new = Config(**{**self.cfg.__dict__})
+        new.destinations = dests
+        new.folder = str(data.get("folder") or config_mod.DEFAULT_FOLDER)
+        new.file = str(data.get("file") or config_mod.DEFAULT_FILE)
+        new.day_starts_at = int(data.get("day_starts_at", new.day_starts_at))
+        new.min_copies = int(data.get("min_copies", new.min_copies))
+        new.auto_start = bool(data.get("auto_start", new.auto_start))
+        new.separate_drives = bool(data.get("separate_drives", new.separate_drives))
+        new.ntfy_topic = str(data.get("ntfy_topic") or "").strip()
+        if not 0 <= new.day_starts_at <= 12:
+            raise ValueError("A new day should start between 0 and 12 o'clock.")
+        if not 1 <= new.min_copies <= 5:
+            raise ValueError("Copies needed should be between 1 and 5.")
+        if new.ntfy_topic and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", new.ntfy_topic):
+            raise ValueError("The ntfy topic can only use letters, numbers, - and _.")
+        sample = MediaFile(rel="DCIM/100CANON/IMG_0001.CR3", path=Path("IMG_0001.CR3"), size=0,
+                           mtime=time.time(), ext="cr3", kind="photos", camera="EOS-R6")
+        sample.taken = None
+        Renderer(new.folder, new.file, new.day_starts_at, "Graduation", "EOS_DIGITAL").relpath(sample)
+
+        config_mod.save(new)
+        self.cfg = new
+        return self.settings()
+
+    def preview_name(self, data: dict) -> str:
+        sample = MediaFile(rel="DCIM/100CANON/IMG_0042.CR3", path=Path("IMG_0042.CR3"), size=0,
+                           mtime=time.time(), ext="cr3", kind="photos", camera="EOS-R6")
+        r = Renderer(str(data.get("folder") or ""), str(data.get("file") or ""),
+                     int(data.get("day_starts_at") or 0), str(data.get("shoot") or ""), "EOS_DIGITAL")
+        return str(r.relpath(sample))
+
+    # ----- demo mode: a fake card you can "plug in" from the page ---------------------
+    def _demo_card(self) -> Path | None:
+        return self.demo_dir / "EOS_DIGITAL" if self.demo_dir else None
+
+    def _demo_state(self) -> dict | None:
+        card = self._demo_card()
+        if card is None:
+            return None
+        return {"inserted": any(Path(p) == card for p in self.cfg.extra_paths), "exists": card.exists()}
+
+    def demo_insert(self) -> None:
+        card = self._demo_card()
+        if card is None:
+            return
+        if not card.exists():
+            fakecard.make_fake_card(card)
+        if not any(Path(p) == card for p in self.cfg.extra_paths):
+            self.cfg.extra_paths = [*self.cfg.extra_paths, card]
+
+    def demo_eject(self) -> None:
+        card = self._demo_card()
+        if card is None:
+            return
+        with self.lock:
+            for job in self.jobs:
+                if job.card.root == card and job.state in ACTIVE:
+                    job.cancel()
+        self.cfg.extra_paths = [p for p in self.cfg.extra_paths if Path(p) != card]
+
+    def demo_shoot_more(self, count: int = 3) -> None:
+        card = self._demo_card()
+        if card is None or not card.exists():
+            return
+        fakecard.add_photos(card, count, raw_mb=6.0)
+        with self.lock:
+            ids = [cid for cid, e in self.cards.items() if e["card"].root == card and e["present"]]
+        for cid in ids:
+            status = self.check(cid)
+            if status and not status["safe"] and self.cfg.auto_start:
+                self.start_job(cid)
+
+    def demo_reset(self) -> None:
+        if self.demo_dir is None:
+            return
+        self.demo_eject()
+        time.sleep(0.3)
+        root = self.demo_dir.resolve()
+        targets = [self._demo_card()] + [d.path for d in self.cfg.destinations] + [home() / "cards"]
+        for target in targets:
+            t = Path(target).resolve()
+            if t.exists() and t.is_relative_to(root):  # only ever delete inside the demo folder
+                shutil.rmtree(t, ignore_errors=True)
+        with self.lock:
+            self.jobs.clear()

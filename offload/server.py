@@ -1,0 +1,161 @@
+"""A small local web server for the dashboard. Only listens on this computer."""
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+import re
+import subprocess
+import sys
+import webbrowser
+from dataclasses import replace
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+from . import notify
+from .app import App
+
+WEB = Path(__file__).parent / "web"
+
+
+def open_folder(path: str) -> None:
+    if os.name == "nt":
+        os.startfile(path)  # noqa: S606 - opens Explorer on a folder we chose
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", path])
+    else:
+        subprocess.Popen(["xdg-open", path])
+
+
+class Handler(BaseHTTPRequestHandler):
+    app: App
+
+    def log_message(self, *args) -> None:  # keep the terminal quiet
+        pass
+
+    # ----- helpers -------------------------------------------------------------------
+    def _send(self, code: int, body: bytes, ctype: str) -> None:
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, data, code: int = 200) -> None:
+        self._send(code, json.dumps(data, default=str).encode("utf-8"), "application/json")
+
+    def _file(self, name: str) -> None:
+        root = WEB.resolve()
+        path = (root / name).resolve()
+        if not path.is_file() or not path.is_relative_to(root):
+            self._send(404, b"Not found", "text/plain")
+            return
+        ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype.endswith("javascript"):
+            ctype += "; charset=utf-8"
+        self._send(200, path.read_bytes(), ctype)
+
+    def _same_origin(self) -> bool:
+        origin = self.headers.get("Origin")
+        return origin is None or urlparse(origin).hostname in ("127.0.0.1", "localhost")
+
+    # ----- routes --------------------------------------------------------------------
+    def do_GET(self) -> None:
+        path = urlparse(self.path).path
+        if path == "/api/state":
+            self._json(self.app.snapshot())
+        elif path in ("/", "/index.html"):
+            self._file("index.html")
+        elif path.startswith("/static/"):
+            self._file(path[len("/static/"):])
+        else:
+            self._send(404, b"Not found", "text/plain")
+
+    def do_POST(self) -> None:
+        # JSON-only + same-origin keeps other websites from poking this server.
+        if not self._same_origin() or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+            self._json({"error": "Not allowed"}, 403)
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except ValueError:
+            self._json({"error": "Bad request"}, 400)
+            return
+
+        app, route = self.app, urlparse(self.path).path
+        try:
+            if route == "/api/offload":
+                job = app.start_job(str(body.get("card_id")), str(body.get("shoot") or ""))
+                self._json({"ok": job is not None, "job": job.snapshot() if job else None})
+            elif route == "/api/cancel":
+                self._json({"ok": app.cancel_job(str(body.get("job_id")))})
+            elif route == "/api/check":
+                self._json({"ok": True, "status": app.check(str(body.get("card_id")))})
+            elif route == "/api/settings":
+                self._json({"ok": True, "settings": app.update_settings(body)})
+            elif route == "/api/preview-name":
+                self._json({"ok": True, "path": app.preview_name(body)})
+            elif route == "/api/notify-test":
+                topic = str(body.get("topic") or app.cfg.ntfy_topic).strip()
+                if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", topic):
+                    raise ValueError("Enter a topic first: letters, numbers, - and _ only.")
+                cfg = replace(app.cfg, ntfy_topic=topic)
+                sent = notify.send(cfg, "offload is connected", "You'll get a message here when a card is safe to format.", ["camera"])
+                self._json({"ok": sent, "error": None if sent else "Couldn't reach ntfy. Check your internet connection."})
+            elif route == "/api/open":
+                self._open(body)
+            elif route.startswith("/api/demo/") and app.demo_dir:
+                action = route.rsplit("/", 1)[-1]
+                {"insert": app.demo_insert, "eject": app.demo_eject,
+                 "shoot": app.demo_shoot_more, "reset": app.demo_reset}[action]()
+                self._json({"ok": True})
+            else:
+                self._json({"error": "Not found"}, 404)
+        except ValueError as e:
+            self._json({"ok": False, "error": str(e)}, 400)
+        except KeyError:
+            self._json({"error": "Not found"}, 404)
+
+    def _open(self, body: dict) -> None:
+        """Open a folder in Explorer: only a job's shoot folder or a backup drive folder."""
+        path = None
+        if body.get("job_id"):
+            job = self.app.job(str(body["job_id"]))
+            path = job.open_path if job else None
+        elif body.get("dest") is not None:
+            dests = self.app.cfg.destinations
+            i = int(body["dest"])
+            path = str(dests[i].path) if 0 <= i < len(dests) else None
+        if not path or not Path(path).is_dir():
+            self._json({"ok": False, "error": "That folder isn't there right now."})
+            return
+        open_folder(path)
+        self._json({"ok": True})
+
+
+def serve(app: App, port: int = 8765, open_browser: bool = True) -> None:
+    handler = type("BoundHandler", (Handler,), {"app": app})
+    server = None
+    for p in range(port, port + 10):
+        try:
+            server = ThreadingHTTPServer(("127.0.0.1", p), handler)
+            port = p
+            break
+        except OSError:
+            continue
+    if server is None:
+        raise SystemExit(f"Ports {port}-{port + 9} are busy. Try --port with another number.")
+    app.start()
+    url = f"http://127.0.0.1:{port}/"
+    print(f"offload is running at {url}  (Ctrl+C to stop)", flush=True)
+    if open_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever(poll_interval=0.3)
+    except KeyboardInterrupt:
+        print("\nStopping offload.")
+    finally:
+        server.server_close()

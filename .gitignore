@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+
+# Demo files made by `python -m offload demo`
+demo/
+
+# Personal settings (drive paths, ntfy topic)
+offload.toml
+*.offload-part
+
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
