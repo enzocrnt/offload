@@ -1,6 +1,7 @@
 // The dashboard: what's happening with the card that's plugged in.
 import { $, ACTIVE, bytes, esc, icon, onAction, post, setHTML } from "./util.js";
 import * as hero from "./hero.js";
+import * as stats from "./stats.js";
 
 let chosen = null; // the card picked with the tabs, while it's still around
 
@@ -19,6 +20,8 @@ export function render(store) {
   renderTabs(s, card);
   renderDrives(s);
   hero.render($("#hero"), s, card);
+  const last = store.history && store.history.offloads[0];
+  stats.render($("#stats"), card, last);
 }
 
 function renderTabs(s, card) {

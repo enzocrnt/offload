@@ -59,9 +59,10 @@ function meta(c) {
 
 export function render(el, s, c) {
   const ph = phase(c);
-  const key = `${ph}:${c ? c.id : ""}`;
+  // Only animate in when the mood changes (busy, safe, needs attention...), not for each
+  // quick step like checking -> reading -> copying, which would make the text blink.
+  const key = `${toneOf(ph)}:${c ? c.id : ""}`;
   if (el.dataset.key !== key) {
-    // A new moment for the card: draw it fresh so it can animate in.
     el.dataset.key = key;
     el.__html = null;
     el.textContent = "";

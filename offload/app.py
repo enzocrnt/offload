@@ -289,7 +289,7 @@ class App:
         record = {k: s[k] for k in (
             "id", "card_id", "card_label", "shoot", "state", "message", "files_total", "files_done",
             "files_failed", "files_already", "bytes_total", "bytes_done", "started", "finished", "elapsed",
-            "avg_speed", "stats", "cameras", "open_path", "error_count", "errors")}
+            "avg_speed", "speed_history", "stats", "cameras", "open_path", "error_count", "errors")}
         record["dests"] = [{k: d[k] for k in ("name", "path", "drive", "ok", "error", "copied", "failed")}
                            for d in s["dests"]]
         photos = [e["thumb"] for e in s["recent"] if e["kind"] == "photos" and e["thumb"]]
