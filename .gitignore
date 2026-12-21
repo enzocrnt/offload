@@ -8,6 +8,7 @@ build/
 
 # Demo files made by `python -m offload demo`
 demo/
+demo-preview/
 
 # Personal settings (drive paths, ntfy topic)
 offload.toml

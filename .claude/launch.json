@@ -2,10 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "offload-demo",
+      "name": "offload-preview",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "offload", "demo", "--no-browser", "--port", "8765"],
-      "port": 8765
+      "runtimeArgs": ["-m", "offload", "demo", "--dir", "demo-preview", "--no-browser", "--port", "8780"],
+      "port": 8780
     }
   ]
 }
