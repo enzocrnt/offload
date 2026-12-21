@@ -6,6 +6,7 @@ import "./toasts.js";
 import "./celebrate.js";
 import "./tab.js";
 import "./setup.js";
+import "./share.js";
 
 addPage("dashboard", dashboard);
 addPage("settings", settings);

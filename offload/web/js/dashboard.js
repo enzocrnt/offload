@@ -29,7 +29,7 @@ export function render(store) {
   details.render($("#details"), s, card);
   preview.render(card, last);
   actions.render($("#actions"), s, card, last);
-  renderOffloads($("#recent"), store.history);
+  renderOffloads($("#recent"), store.history, s);
   renderActivity($("#activity"), s);
 }
 

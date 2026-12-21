@@ -22,6 +22,8 @@ export function clean(s) {
     kind_folders: { ...s.kind_folders }, separate_raw: !!s.separate_raw,
     min_copies: Number(s.min_copies), separate_drives: !!s.separate_drives,
     auto_start: !!s.auto_start, auto_eject: !!s.auto_eject, ntfy_topic: String(s.ntfy_topic || "").trim(),
+    share_auto: !!s.share_auto, share_folder: String(s.share_folder || "").trim(),
+    google_client_id: String(s.google_client_id || "").trim(), google_client_secret: String(s.google_client_secret || "").trim(),
   };
 }
 const same = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
@@ -60,6 +62,7 @@ export function render(store) {
     <div class="settings">
       ${drivesSection(s)}
       ${sections.map((fn) => fn(draft, s)).join("")}
+      ${driveSection(s)}
       ${automationSection()}
       ${alertsSection()}
     </div>
@@ -149,6 +152,54 @@ function toggleRow(key, title, text, on, kind = "setting") {
   return `<label class="set-row toggle"><div><b>${title}</b><p>${text}</p></div>
     <span class="switch"><input type="checkbox" data-change="${kind}" data-name="${key}" ${on ? "checked" : ""}><span class="knob"></span></span></label>`;
 }
+
+// ----- Google Drive ---------------------------------------------------------------------------------
+function shareChoices() {
+  const bits = [{ small: "smaller copies of photos", full: "full-size photos", none: "" }[draft.share_photos]];
+  if (draft.share_videos) bits.push("clips");
+  if (draft.share_raw) bits.push("RAW files");
+  const list = bits.filter(Boolean);
+  return list.length ? list.join(", ").replace(/, ([^,]*)$/, " and $1") : "nothing yet";
+}
+
+function driveSection(s) {
+  const d = s.drive;
+  let account;
+  if (d.connected) {
+    account = `<div class="set-row"><div><b>Connected${d.demo ? " (demo)" : ""}</b><p>${esc(d.email || "Your Google account")}</p></div>
+      <button class="btn outline small" data-action="drive-disconnect">Disconnect</button></div>`;
+  } else if (d.configured) {
+    account = `<div class="set-row"><div><b>Not connected</b><p>Sign in with Google once. offload can only see the folders it makes, never the rest of your Drive.</p></div>
+      <button class="btn primary small" data-action="drive-connect">${icon("cloud-up")}Connect Google Drive</button></div>`;
+  } else {
+    account = "";
+  }
+  const keyForm = d.demo ? "" : `<${d.configured ? "details" : "div"} class="set-row stack google-key" ${draft.google_client_id && !saved.google_client_id ? "open" : ""}>
+      ${d.configured ? `<summary><b>Use your own Google sign-in key</b></summary>` : `<div><b>Add a Google sign-in key</b>
+      <p>offload signs in to Google with a key from a free Google Cloud project. Making one takes about 5 minutes, once:
+      <a href="https://github.com/enzocrnt/offload#google-drive" target="_blank" rel="noopener noreferrer">step-by-step guide</a>.</p></div>`}
+      <div class="key-fields">
+        <input class="input mono" value="${esc(draft.google_client_id)}" data-input="setting-text" data-name="google_client_id" placeholder="1234-abc.apps.googleusercontent.com" spellcheck="false" aria-label="Client ID">
+        <input class="input mono" type="password" value="${esc(draft.google_client_secret || "")}" data-input="setting-text" data-name="google_client_secret"
+          placeholder="${s.settings.google_secret_set ? "Client secret (saved)" : "Client secret"}" spellcheck="false" autocomplete="off" aria-label="Client secret">
+      </div></${d.configured ? "details" : "div"}>`;
+  return `<section class="panel set-section" id="driveSection" aria-labelledby="h-drive">
+    <div class="sec-head"><span class="sec-icon">${icon("cloud-up")}</span><div><h2 id="h-drive">Google Drive</h2>
+      <p>Share a shoot with a link: friends open it on their phone, no sign-in needed.</p></div></div>
+    ${account}
+    ${keyForm}
+    <div class="set-row"><div><b>Folder in your Drive</b><p>Each shared shoot gets its own folder inside this one.</p></div>
+      <input class="input share-folder" value="${esc(draft.share_folder)}" data-input="setting-text" data-name="share_folder" maxlength="80" spellcheck="false" aria-label="Folder in your Drive"></div>
+    ${toggleRow("share_auto", "Upload after every backup", `Uploads ${shareChoices()} on its own, using your last choices. Off: a Share button shows after each backup instead.`, draft.share_auto)}
+  </section>`;
+}
+
+onAction("drive-disconnect", async () => {
+  const ok = await confirmBox({ title: "Disconnect Google Drive?", iconName: "cloud-up", ok: "Disconnect",
+    body: "Shared folders and their links keep working. offload just stops uploading until you connect again." });
+  if (!ok) return;
+  await post("/api/drive/disconnect");
+});
 
 // ----- automation and alerts -----------------------------------------------------------------------
 function automationSection() {

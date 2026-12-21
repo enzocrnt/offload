@@ -3,6 +3,7 @@ import { ACTIVE, esc, icon, onAction, plural, post, setHTML } from "./util.js";
 import { confirmBox, promptBox } from "./dialogs.js";
 import { setProblem } from "./hero.js";
 import { store } from "./shell.js";
+import { shareBlock } from "./share.js";
 
 let note = null; // {text, tone, until}: a short line under the buttons after an action
 
@@ -20,6 +21,12 @@ export function render(el, s, card, last) {
   if (folderJob) {
     buttons.push(`<button class="btn outline" data-action="open-job" data-job="${esc(folderJob.id)}">${icon("folder")}View files</button>`);
   }
+  let shareCard = "";
+  const shareJob = folderJob && ["done", "partial"].includes(folderJob.state) && folderJob.files_total > 0 ? folderJob : null;
+  if (shareJob) {
+    const block = shareBlock(s, shareJob.id);
+    shareCard = block.button ? `<div class="share-line">${block.button}</div>` : block.card;
+  }
   const renamable = j && ["done", "partial"].includes(j.state) && j.files_total > 0;
   if (renamable) {
     buttons.push(`<button class="btn outline square" data-action="rename" data-job="${esc(j.id)}" data-shoot="${esc(j.shoot)}"
@@ -30,7 +37,7 @@ export function render(el, s, card, last) {
       aria-label="Check the card again">${icon("refresh")}</button>`);
   }
   if (note && Date.now() > note.until) note = null;
-  setHTML(el, `${buttons.length ? `<div class="actions">${buttons.join("")}</div>` : ""}${
+  setHTML(el, `${buttons.length ? `<div class="actions">${buttons.join("")}</div>` : ""}${shareCard}${
     note ? `<p class="action-note ${note.tone}">${icon(note.tone === "bad" ? "alert" : "check")}${esc(note.text)}</p>` : ""}`);
 }
 

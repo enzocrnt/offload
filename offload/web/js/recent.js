@@ -1,5 +1,6 @@
 // The bottom of the dashboard: past offloads, and a live feed of what offload did.
 import { ago, bytes, esc, icon, plural, setHTML, took, when } from "./util.js";
+import { shareRowButton } from "./share.js";
 
 export const resultChip = (r) => {
   if (r.state === "done") return `<span class="chip ok">${icon("check")}Safe to format</span>`;
@@ -29,14 +30,14 @@ export function cover(r, cls = "cover") {
     : `<span class="${cls} none">${icon("image")}</span>`;
 }
 
-export function renderOffloads(el, history) {
+export function renderOffloads(el, history, s) {
   const list = history ? history.offloads.slice(0, 5) : [];
   const body = list.length ? `<ul class="offloads">${list.map((r) => `
     <li data-key="${esc(r.id)}">${cover(r)}
       <div class="o-main"><div class="o-title">${esc(r.card_label)}${r.shoot ? ` <span class="o-shoot">${esc(r.shoot)}</span>` : ""}</div>
         <div class="o-sub num">${offloadWhat(r)}</div></div>
       <div class="o-side"><span class="o-when">${when(r.finished)}</span>${resultChip(r)}</div>
-      ${r.open_path ? `<button class="btn ghost small square" data-action="open-job" data-job="${esc(r.id)}" title="Open the folder" aria-label="Open the folder">${icon("folder")}</button>` : "<span></span>"}
+      <div class="o-buttons">${s ? shareRowButton(s, r) : ""}${r.open_path ? `<button class="btn ghost small square" data-action="open-job" data-job="${esc(r.id)}" title="Open the folder" aria-label="Open the folder">${icon("folder")}</button>` : ""}</div>
     </li>`).join("")}</ul>`
     : `<div class="empty-note">${icon("sd")}<p>${history ? "Cards you offload show up here." : "Loading\u2026"}</p></div>`;
   setHTML(el, `<div class="panel-head"><h2>Recent offloads</h2>${list.length ? `<a class="see-all" href="#/logs">See all${icon("chevron")}</a>` : ""}</div>${body}`);
