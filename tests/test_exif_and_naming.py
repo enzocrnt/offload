@@ -1,4 +1,5 @@
 import struct
+import os
 import tempfile
 import unittest
 from datetime import datetime
@@ -113,24 +114,26 @@ class NamingTests(unittest.TestCase):
 
 
 class ConfigTests(unittest.TestCase):
-    def test_round_trip_with_windows_paths(self):
+    def test_round_trip_with_drive_paths(self):
+        photos, backup = (r"D:\Photos", r"E:\Back'up") if os.name == "nt" else ("/Volumes/SSD/Photos", "/media/kim/Back'up")
         with tempfile.TemporaryDirectory() as tmp:
-            cfg = Config(destinations=[Destination("Photos", Path(r"D:\Photos")),
-                                       Destination("Kim's backup", Path(r"E:\Back'up"), enabled=False)],
+            cfg = Config(destinations=[Destination("Photos", Path(photos)),
+                                       Destination("Kim's backup", Path(backup), enabled=False)],
                          ntfy_topic="offload-test", min_copies=3, auto_start=False)
             path = save(cfg, Path(tmp) / "offload.toml")
             back = load(path)
             self.assertEqual([(d.name, str(d.path), d.enabled) for d in back.destinations],
-                             [("Photos", r"D:\Photos", True), ("Kim's backup", r"E:\Back'up", False)])
+                             [("Photos", photos, True), ("Kim's backup", backup, False)])
             self.assertEqual((back.min_copies, back.auto_start, back.ntfy_topic), (3, False, "offload-test"))
             self.assertIn("[[destinations]]", dumps(back))
 
     def test_old_style_destinations_still_load(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "offload.toml"
-            path.write_text("[destinations]\nPhotos = 'D:\\Photos'\n", encoding="utf-8")
+            photos = r"D:\Photos" if os.name == "nt" else "/Volumes/SSD/Photos"
+            path.write_text(f"[destinations]\nPhotos = '{photos}'\n", encoding="utf-8")
             self.assertEqual([(d.name, str(d.path), d.enabled) for d in load(path).destinations],
-                             [("Photos", r"D:\Photos", True)])
+                             [("Photos", photos, True)])
 
     def test_folder_names_round_trip(self):
         with tempfile.TemporaryDirectory() as tmp:
