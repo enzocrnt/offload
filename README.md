@@ -1,32 +1,63 @@
-# offload
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="offload/web/brand/wordmark.svg">
+    <img src="offload/web/brand/wordmark-dark.svg" alt="offload" width="300">
+  </picture>
+</p>
 
-**Plug in the SD card and walk away.** offload copies every photo and clip to two drives at once, checks each copy against the card, sorts everything into dated folders, and tells you when the card is safe to format, on your screen and on your phone.
+<p align="center"><b>Plug in the SD card and walk away.</b><br>
+offload copies every photo and clip to two drives at once, checks each copy against the card, sorts everything into dated folders, and tells you when the card is safe to format, on your screen and on your phone.</p>
+
+<p align="center">
+  <a href="https://github.com/enzocrnt/offload/actions/workflows/tests.yml"><img src="https://github.com/enzocrnt/offload/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-1f2937" alt="Windows, macOS and Linux">
+  <img src="https://img.shields.io/badge/license-MIT-3B6CFC" alt="MIT license">
+</p>
 
 ![offload showing a card that is safe to format](docs/safe-to-format.jpg)
 
 Every photographer has wondered, holding a card over the format button, *"did I actually back this one up?"* Pro tools for film crews answer that question, but they're paid and built for crews. offload is free and automatic, made for students and solo shooters.
 
+## Install
+
+You need **Python 3.11 or newer** ([python.org/downloads](https://www.python.org/downloads/); on Windows, tick *Add python.exe to PATH*). Then, in a terminal:
+
+```
+pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"
+```
+
+On macOS and Linux, use `pip3` if `pip` isn't found. Prefer not to install anything? Download the ZIP from the green **Code** button, unzip it, open a terminal in that folder and use `python -m offload` wherever this page says `offload`.
+
+offload runs entirely on your computer. Nothing is uploaded, and the dashboard only listens on `127.0.0.1`, so other devices and websites can't reach it.
+
 ## Try it in 30 seconds (no card reader needed)
 
-```powershell
-python -m offload demo
+```
+offload demo
 ```
 
-This makes a fake Canon card with 24 photos (JPG + RAW) and 2 clips, plus two "drives" in a `demo` folder, and opens the dashboard. Click **Plug in the demo card** and watch it copy, check and turn green. Then try **Shoot 3 more photos** (it copies only the new ones), **Eject card**, plugging it back in (it remembers the card is already backed up), or **Stop** in the middle of a copy.
+This makes a fake Canon card with 24 photos (JPG + RAW) and 2 clips, plus two pretend "drives" in a `demo` folder, and opens the dashboard. Plug in the demo card and watch it copy, check and turn green. Then try **Shoot 3 more photos** (only the new ones get copied), **Pull out the card**, plugging it back in (it remembers the card is already backed up), or **Stop** in the middle of a copy. The demo never touches real cards.
 
-Needs Python 3.11+. Optional: Pillow makes the demo photos real images, and ffmpeg makes real demo clips and reads the dates of video files.
+![offload copying a card, with a live preview of each photo](docs/copying.jpg)
 
-## Use it with real cards
+## Use it with your cards
 
-```powershell
-python -m offload init --dest "D:\Photos" --dest "E:\Backup"
+```
+offload
 ```
 
-```powershell
-python -m offload
-```
+The first time, open **Settings** and click **Add a backup drive** to pick where copies go, ideally two different drives (say, an external SSD and a second internal drive). Then leave the dashboard open: when a card with a `DCIM` folder is plugged in, offload starts on its own, and when it's done you'll hear a chime and see **safe to format**.
 
-Leave the dashboard open. When a card with a `DCIM` folder is plugged in, offload starts on its own. You can change drives, naming and alerts in **Settings**.
+You can also save your drives from the terminal: `offload init --dest "D:\Photos" --dest "E:\Backup"` on Windows, or `offload init --dest /Volumes/SSD/Photos --dest ~/Pictures/Backup` on a Mac.
+
+## The dashboard
+
+- **Live progress:** a hero that changes with each step, copy speed graph, time left, and a preview of each photo and clip as it's copied, with its camera, lens and settings.
+- **Copy details:** a progress bar for each drive, the checksum check, and exactly where the shoot was saved on every drive.
+- **Name the shoot** before or after copying. Renaming moves the folders on every drive.
+- **Eject the card** when it's safe, **View files** in your file manager, and a list of recent offloads and everything that happened.
+- **Know when it's done** without watching: progress in the browser tab, a chime and confetti, desktop alerts, and phone alerts.
+- **Settings:** add, rename, turn off or remove backup drives with a folder browser, choose how many checked copies make a card safe, and choose whether to start and eject cards on their own.
 
 ## How it keeps your photos safe
 
@@ -55,27 +86,52 @@ D:\Photos\2026\2026-12-21_Graduation\Photos\20261221-143005_EOS-R6_IMG_0001.CR3
 
 Install the free [ntfy](https://ntfy.sh) app and subscribe to a hard-to-guess topic, like `offload-yourname-4821`. Enter the same topic in Settings and tap **Send a test**. You'll get "EOS_DIGITAL: safe to format" when a card is done. The dashboard can also show desktop alerts.
 
+## How files are named
+
+By default:
+
+```
+D:\Photos\2026\2026-12-21_Graduation\Photos\20261221-143005_EOS-R6_IMG_0001.CR3
+          year  day + shoot name     kind   capture time + camera + original name
+```
+
+- The capture time and camera come from each file's EXIF data (JPEG, CR3, CR2, NEF, ARW, DNG, RAF, ORF, RW2…), and from ffprobe for videos.
+- RAW + JPEG pairs (and sidecars like `.XMP` or Sony `.XML`) get matching names.
+- Photos taken before 4 AM count as the previous day, so a late event stays in one folder.
+- Change the pattern in `offload.toml` with `{date}`, `{day}`, `{shoot}`, `{camera}`, `{kind}`, `{original}`, `{seq}` and `{card}`. `{shoot}_{seq:04d}` gives `Graduation_0001.JPG`, numbered in the order the photos were taken.
+
+## Phone alerts
+
+Install the free [ntfy](https://ntfy.sh) app and subscribe to a hard-to-guess topic, like `offload-yourname-4821`. Enter the same topic in **Settings → Alerts** and tap **Send a test**. You'll get "EOS_DIGITAL: safe to format" when a card is done. Anyone who knows the topic name can read those alerts, so keep it hard to guess.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `python -m offload` | Open the dashboard and watch for cards |
-| `python -m offload demo` | Try it with a fake card |
-| `python -m offload run E: --shoot "Graduation"` | Offload a card from the terminal |
-| `python -m offload status E:` | Is this card safe to format? Exit code 0 means yes |
-| `python -m offload cards` | List cards that are plugged in |
-| `python -m offload init --dest D:\Photos --dest E:\Backup` | Save your backup drives |
-| `python -m offload fake-card <folder>` | Make a fake card for testing |
+| `offload` | Open the dashboard and watch for cards |
+| `offload demo` | Try it with a fake card |
+| `offload run E: --shoot "Graduation"` | Offload a card from the terminal |
+| `offload status E:` | Is this card safe to format? Exit code 0 means yes |
+| `offload cards` | List cards that are plugged in |
+| `offload init --dest D:\Photos --dest E:\Backup` | Save your backup drives |
+| `offload fake-card <folder>` | Make a fake card for testing |
 
-## Run the tests
+On a Mac or Linux, cards are found in `/Volumes` or `/media`, so use the card's folder instead of `E:`.
 
-```powershell
-python -m unittest discover -s tests -t .
+## Develop
+
 ```
+git clone https://github.com/enzocrnt/offload
+cd offload
+python -m offload demo
+python -m unittest discover -s tests
+```
+
+The tests run on Windows, macOS and Linux for every push.
 
 ## How it's built
 
-Plain Python with no required packages: a tiny EXIF reader, a multi-destination copier, a card watcher that checks drive letters every second (`/Volumes` on macOS), and a local web dashboard served from `127.0.0.1` only.
+Plain Python with no required packages: a tiny EXIF reader, a multi-destination copier, a card watcher that checks drive letters every second (`/Volumes` on macOS, `/media` on Linux), and a local web dashboard served from `127.0.0.1` only.
 
 | File | Job |
 | --- | --- |
@@ -89,8 +145,12 @@ Plain Python with no required packages: a tiny EXIF reader, a multi-destination 
 
 ## Next up
 
+- Folder and file naming presets in Settings, with a live preview
+- Logs and About pages
 - Preview gallery: a shareable web gallery of the shoot, ready when the copy finishes
-- cardtag: a QR sticker per card. Scan it to see what's on the card and whether it's safe to format
-- Camera Wrapped: favorite lens, focal length and busiest hour, read from EXIF
 - Cloud copy (Cloudflare R2 / Backblaze B2) as a third destination
-- A desktop window and a one-file `.exe`
+- A one-file app for people who don't have Python
+
+## License
+
+[MIT](LICENSE): free to use, change and share.
