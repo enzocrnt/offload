@@ -112,15 +112,28 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, b"Not found", "text/plain")
 
     def do_POST(self) -> None:
+        # Read the body first even when refusing: replying with unread data on the socket
+        # makes Windows reset the connection, so the page would see an error instead of 403.
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if not 0 <= length <= 1_000_000:
+            self.close_connection = True
+            self._json({"error": "Bad request"}, 400)
+            return
+        raw = self.rfile.read(length) if length else b""
         # JSON-only + same-origin keeps other websites from poking this server.
         if not self._addressed_to_us() or not self._same_origin() \
                 or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             self._json({"error": "Not allowed"}, 403)
             return
         try:
-            length = int(self.headers.get("Content-Length") or 0)
-            body = json.loads(self.rfile.read(length) or b"{}")
+            body = json.loads(raw or b"{}")
         except ValueError:
+            self._json({"error": "Bad request"}, 400)
+            return
+        if not isinstance(body, dict):
             self._json({"error": "Bad request"}, 400)
             return
 
