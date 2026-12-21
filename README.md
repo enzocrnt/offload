@@ -32,6 +32,8 @@ You need **Python 3.11 or newer** ([python.org/downloads](https://www.python.org
 python -m pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"
 ```
 
+That installs the latest version. For a fixed [release](https://github.com/enzocrnt/offload/releases), end the address with its tag, like `...offload@v0.1.0`. What changed in each one is in the [changelog](CHANGELOG.md).
+
 On macOS and Linux, type `python3` instead of `python`, here and below. On Windows, `py` works too if `python` isn't found.
 
 Prefer not to install anything? Download the ZIP from the green **Code** button, unzip it, open a terminal in that folder and use the same commands.
