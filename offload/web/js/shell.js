@@ -15,6 +15,9 @@ const pages = {};
 const listeners = [];
 /** Run fn(job) whenever a job stops: done, partial, failed or stopped. */
 export const onJobFinished = (fn) => listeners.push(fn);
+const renderListeners = [];
+/** Run fn(store) after every refresh, whichever page is showing. */
+export const onRender = (fn) => renderListeners.push(fn);
 const activityListeners = [];
 /** Run fn(line) for each new line in the activity feed (not the ones there when the page opened). */
 export const onActivity = (fn) => activityListeners.push(fn);
@@ -40,6 +43,7 @@ export function refresh() {
       store.online = false;
     }
     renderShell();
+    renderListeners.forEach((fn) => fn(store));
   })().finally(() => {
     running = null;
     if (again) {
