@@ -95,6 +95,9 @@ class EjectTests(Temp):
         folder = make_fake_card(self.tmp / "Folder", photos=1, raw_mb=0.1, videos=0)
         card = card_for_path(folder)
         app._on_insert(card)
+        # Let the background check finish (it asks for a preview of the folder's photo),
+        # so nothing has the folder's files open when the test cleans up.
+        self.assertTrue(wait(lambda: not app.cards[card.id]["checking"]))
         self.assertFalse(app.snapshot()["cards"][0]["ejectable"])
         self.assertIn("not a card", app.eject(card.id))
 
