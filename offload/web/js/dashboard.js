@@ -3,6 +3,7 @@ import { $, ACTIVE, bytes, esc, icon, onAction, post, setHTML } from "./util.js"
 import * as hero from "./hero.js";
 import * as stats from "./stats.js";
 import * as details from "./details.js";
+import * as preview from "./preview.js";
 
 let chosen = null; // the card picked with the tabs, while it's still around
 
@@ -24,6 +25,7 @@ export function render(store) {
   const last = store.history && store.history.offloads[0];
   stats.render($("#stats"), card, last);
   details.render($("#details"), s, card);
+  preview.render(card, last);
 }
 
 function renderTabs(s, card) {
