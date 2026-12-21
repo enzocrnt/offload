@@ -70,12 +70,23 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _addressed_to_us(self) -> bool:
+        """Only answer requests for this computer, so a website that points its own name
+        at 127.0.0.1 (DNS rebinding) can't read the dashboard."""
+        port = self.server.server_port
+        host = (self.headers.get("Host") or "").strip().lower()
+        return host in (f"127.0.0.1:{port}", f"localhost:{port}")
+
     def _same_origin(self) -> bool:
         origin = self.headers.get("Origin")
-        return origin is None or urlparse(origin).hostname in ("127.0.0.1", "localhost")
+        port = self.server.server_port
+        return origin is None or origin.rstrip("/") in (f"http://127.0.0.1:{port}", f"http://localhost:{port}")
 
     # ----- routes --------------------------------------------------------------------
     def do_GET(self) -> None:
+        if not self._addressed_to_us():
+            self._send(403, b"Not allowed", "text/plain")
+            return
         path = urlparse(self.path).path
         if path == "/api/state":
             self._json(self.app.snapshot())
@@ -98,7 +109,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         # JSON-only + same-origin keeps other websites from poking this server.
-        if not self._same_origin() or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+        if not self._addressed_to_us() or not self._same_origin() \
+                or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             self._json({"error": "Not allowed"}, 403)
             return
         try:
