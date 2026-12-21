@@ -1,6 +1,7 @@
 """What the dashboard shows: cards, jobs and drives, kept up to date in the background."""
 from __future__ import annotations
 
+import os
 import platform
 import queue
 import re
@@ -11,7 +12,7 @@ from pathlib import Path
 
 from . import config as config_mod
 from . import cards as cards_mod
-from . import fakecard, thumbs
+from . import fakecard, gdrive, qr, thumbs
 from .cards import Card, CardWatcher
 from .config import Config, Destination
 from .history import JsonLog
@@ -21,6 +22,7 @@ from .media import MediaFile
 from .paths import home
 from .planner import Renderer
 from .rename import RenameError, rename_shoot
+from .share import Shares
 
 
 def took(seconds: float) -> str:
@@ -71,12 +73,29 @@ class App:
         self.files_lock = threading.Lock()  # held while copying or renaming: never both at once
         self.history = JsonLog(home() / "history.jsonl", keep=500)  # finished offloads
         self.activity = JsonLog(home() / "activity.jsonl", keep=300)  # the live feed
+        self.port = cfg.port  # the server says which port it really got
+        if demo_dir is not None:  # the demo shares to a pretend Drive in the demo folder
+            self.drive = gdrive.FakeDrive(demo_dir / "Google Drive", speed=1_000_000)
+        else:
+            self.drive = gdrive.Drive(home() / "google.json", *self._google_key(cfg))
+        self.shares = Shares(self, self.drive)
 
     def log(self, text: str, level: str = "info", card: Card | None = None) -> None:
         """Add a line to the activity feed. level: info, ok, warn or error."""
         self.activity.add({"level": level, "text": text, "card": card.label if card else None})
 
+    @staticmethod
+    def _google_key(cfg: Config) -> tuple[str, str]:
+        """Settings first, then environment variables, then the key that comes with offload."""
+        if cfg.google_client_id:
+            return cfg.google_client_id, cfg.google_client_secret
+        env = os.environ.get("OFFLOAD_GOOGLE_CLIENT_ID", "")
+        if env:
+            return env, os.environ.get("OFFLOAD_GOOGLE_CLIENT_SECRET", "")
+        return gdrive.BUILTIN_CLIENT_ID, gdrive.BUILTIN_CLIENT_SECRET
+
     def start(self) -> None:
+        self.shares.start()
         self.watcher.start()
         self.worker.start()
 
@@ -304,6 +323,15 @@ class App:
         record["cover"] = photos[-1] if photos else None
         record["safe"] = bool(s["status"] and s["status"]["safe"])
         self.history.add(record)
+        copied = s["files_done"] - s["files_failed"]
+        if self.cfg.share_auto and s["state"] in ("done", "partial") and copied and s["open_path"]:
+            if not self.drive.connected:
+                self.log("Didn't upload to Google Drive: connect it in Settings first.", "warn", job.card)
+            else:
+                try:
+                    self.shares.create(job.id, remember=False)
+                except ValueError as e:
+                    self.log(f"Didn't upload to Google Drive: {e}", "warn", job.card)
 
     def about(self) -> dict:
         """For the About page: version, what previews can be made, and where things are kept."""
@@ -370,8 +398,36 @@ class App:
             "next_shoot": self.next_shoot,
             "next_folder": self.folder_preview(self.next_shoot),
             "demo": self._demo_state(),
+            "drive": self.drive_info(),
+            "shares": self.shares.snapshot(),
             "time": now,
         }
+
+    # ----- Google Drive -------------------------------------------------------------
+    def drive_info(self) -> dict:
+        d = self.drive
+        return {"connected": d.connected, "email": d.email, "configured": d.configured,
+                "demo": bool(d.demo), "folder": self.cfg.share_folder}
+
+    def drive_connect(self) -> str:
+        """The Google page to sign in on. Google sends the browser back to /oauth/google."""
+        if not self.drive.configured:
+            raise ValueError("Add a Google sign-in key in Settings first.")
+        return self.drive.sign_in_url(f"http://127.0.0.1:{self.port}/oauth/google")
+
+    def drive_signed_in(self, state: str, code: str) -> str:
+        email = self.drive.finish_sign_in(state, code)
+        self.log(f"Connected Google Drive ({email})" if email else "Connected Google Drive", "ok")
+        self.shares.wake.set()  # uploads that were waiting for this carry on
+        return email
+
+    def drive_disconnect(self) -> None:
+        self.drive.disconnect()
+        self.log("Disconnected Google Drive")
+
+    @staticmethod
+    def qr_svg(text: str) -> str:
+        return qr.svg(text)
 
     # ----- settings -----------------------------------------------------------------
     def settings(self) -> dict:
@@ -382,6 +438,9 @@ class App:
             "kind_folders": dict(c.kind_folders), "separate_raw": c.separate_raw,
             "min_copies": c.min_copies, "separate_drives": c.separate_drives,
             "auto_start": c.auto_start, "auto_eject": c.auto_eject, "ntfy_topic": c.ntfy_topic,
+            "share_auto": c.share_auto, "share_folder": c.share_folder, "share_photos": c.share_photos,
+            "share_videos": c.share_videos, "share_raw": c.share_raw,
+            "google_client_id": c.google_client_id, "google_secret_set": bool(c.google_client_secret),
             "config_path": str(c.path) if c.path else None,
         }
 
@@ -411,6 +470,20 @@ class App:
         new.auto_eject = bool(data.get("auto_eject", new.auto_eject))
         new.separate_drives = bool(data.get("separate_drives", new.separate_drives))
         new.ntfy_topic = str(data.get("ntfy_topic") or "").strip()
+        new.share_auto = bool(data.get("share_auto", new.share_auto))
+        new.share_folder = " ".join(str(data.get("share_folder") or new.share_folder).split())[:80] or "offload"
+        if data.get("share_photos") in ("small", "full", "none"):
+            new.share_photos = data["share_photos"]
+        new.share_videos = bool(data.get("share_videos", new.share_videos))
+        new.share_raw = bool(data.get("share_raw", new.share_raw))
+        if "google_client_id" in data:
+            new.google_client_id = str(data.get("google_client_id") or "").strip()
+            if not new.google_client_id:
+                new.google_client_secret = ""
+        if data.get("google_client_secret"):
+            new.google_client_secret = str(data["google_client_secret"]).strip()
+        if new.google_client_id and not new.google_client_id.endswith(".apps.googleusercontent.com"):
+            raise ValueError("A Google client ID ends in .apps.googleusercontent.com")
         if not 0 <= new.day_starts_at <= 12:
             raise ValueError("A new day should start between 0 and 12 o'clock.")
         if not 1 <= new.min_copies <= 5:
@@ -424,7 +497,11 @@ class App:
 
         config_mod.save(new)
         had_drives = any(d.enabled for d in self.cfg.destinations)
+        key_changed = (new.google_client_id, new.google_client_secret) != (
+            self.cfg.google_client_id, self.cfg.google_client_secret)
         self.cfg = new
+        if key_changed and isinstance(self.drive, gdrive.Drive):
+            self.drive.client_id, self.drive.client_secret = self._google_key(new)
         self.log("Settings saved")
         if not had_drives and new.auto_start and any(d.enabled for d in new.destinations):
             self._start_waiting_cards()
@@ -501,3 +578,6 @@ class App:
                 shutil.rmtree(t, ignore_errors=True)
         with self.lock:
             self.jobs.clear()
+        self.shares.reset()
+        if isinstance(self.drive, gdrive.FakeDrive):
+            self.drive.reset()

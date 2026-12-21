@@ -11,10 +11,12 @@ import webbrowser
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from html import escape
 from urllib.parse import parse_qs, urlparse
 
 from . import browse, notify, thumbs
 from .app import App
+from .gdrive import DriveError
 
 WEB = Path(__file__).parent / "web"
 # Set here because Windows' registry can map .js to text/plain, which breaks JavaScript modules.
@@ -92,6 +94,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(403, b"Not allowed", "text/plain")
             return
         path = urlparse(self.path).path
+        query = parse_qs(urlparse(self.path).query)
         if path == "/api/state":
             self._json(self.app.snapshot())
         elif path == "/api/history":
@@ -104,6 +107,19 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(browse.listing(where) if where else browse.places())
             except ValueError as e:
                 self._json({"error": str(e)}, 400)
+        elif path == "/api/share/preview":
+            try:
+                self._json(self.app.shares.preview((query.get("job") or [""])[0]))
+            except ValueError as e:
+                self._json({"error": str(e)}, 400)
+        elif path == "/api/qr":
+            text = (query.get("text") or [""])[0]
+            try:
+                self._send(200, self.app.qr_svg(text).encode(), "image/svg+xml")
+            except ValueError:
+                self._send(400, b"Too long", "text/plain")
+        elif path == "/oauth/google":
+            self._signed_in(query)
         elif re.fullmatch(r"/api/thumb/[0-9a-f]{16}\.jpg", path):
             self._thumb(path.rsplit("/", 1)[-1][:-4])
         elif path in ("/", "/index.html"):
@@ -171,6 +187,18 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": sent, "error": None if sent else "Couldn't reach ntfy. Check your internet connection."})
             elif route == "/api/open":
                 self._open(body)
+            elif route == "/api/share":
+                self._json({"ok": True, "share": app.shares.create(
+                    str(body.get("job") or ""), str(body.get("name") or ""), body.get("photos"),
+                    body.get("videos"), body.get("raw"))})
+            elif route in ("/api/share/pause", "/api/share/resume", "/api/share/cancel"):
+                act = getattr(app.shares, route.rsplit("/", 1)[-1])
+                self._json({"ok": True, "share": act(str(body.get("id") or ""))})
+            elif route == "/api/drive/connect":
+                self._json({"ok": True, "url": app.drive_connect()})
+            elif route == "/api/drive/disconnect":
+                app.drive_disconnect()
+                self._json({"ok": True})
             elif route.startswith("/api/demo/") and app.demo_dir:
                 action = route.rsplit("/", 1)[-1]
                 {"insert": app.demo_insert, "eject": app.demo_eject,
@@ -178,16 +206,36 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": True})
             else:
                 self._json({"error": "Not found"}, 404)
-        except ValueError as e:
+        except (ValueError, DriveError) as e:
             self._json({"ok": False, "error": str(e)}, 400)
         except KeyError:
             self._json({"error": "Not found"}, 404)
+
+    def _signed_in(self, query: dict) -> None:
+        """Google sends the browser here after you sign in (or say no)."""
+        state, code = (query.get("state") or [""])[0], (query.get("code") or [""])[0]
+        if query.get("error") or not code:
+            ok, text = False, "Google Drive wasn't connected. You can close this tab and try again from Settings."
+        else:
+            try:
+                email = self.app.drive_signed_in(state, code)
+                ok, text = True, f"Google Drive is connected{f' as {email}' if email else ''}. You can close this tab."
+            except DriveError as e:
+                ok, text = False, str(e)
+        page = (f"<!doctype html><meta charset=utf-8><title>offload</title><body style=\"font:16px system-ui;"
+                f"background:#0b0d12;color:#e8ecf3;display:grid;place-items:center;height:90vh;text-align:center\">"
+                f"<div><div style=\"font-size:44px\">{'&#10003;' if ok else '!'}</div><p>{escape(text)}</p></div>"
+                f"<script>setTimeout(()=>window.close(),{1500 if ok else 60000})</script>")
+        self._send(200, page.encode(), "text/html; charset=utf-8")
 
     def _open(self, body: dict) -> None:
         """Open a folder in Explorer: only a job's shoot folder or a backup drive folder."""
         path = None
         if body.get("job_id"):
             path = self.app.open_path_for(str(body["job_id"]))
+        elif body.get("share") and self.app.drive.demo:  # the demo's pretend Drive is a folder
+            s = self.app.shares.get(str(body["share"]))
+            path = str(self.app.drive.root / s["folder_id"]) if s and s.get("folder_id") else None
         elif body.get("dest") is not None:
             dests = self.app.cfg.destinations
             i = int(body["dest"])
@@ -221,6 +269,7 @@ def serve(app: App, port: int = 8765, open_browser: bool = True) -> None:
             continue
     if server is None:
         raise SystemExit(f"Ports {port}-{port + 9} are busy. Try --port with another number.")
+    app.port = port
     app.start()
     url = f"http://127.0.0.1:{port}/"
     print(f"offload is running at {url}  (Ctrl+C to stop)", flush=True)

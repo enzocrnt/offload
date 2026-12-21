@@ -7,14 +7,16 @@ import urllib.request
 from .config import Config
 
 
-def send(cfg: Config, title: str, message: str, tags: list[str] | None = None, priority: int = 3) -> bool:
+def send(cfg: Config, title: str, message: str, tags: list[str] | None = None, priority: int = 3,
+         click: str | None = None) -> bool:
     """Send a push to the configured ntfy topic. Returns False when off or unreachable."""
     if not cfg.ntfy_topic:
         return False
-    body = json.dumps({
-        "topic": cfg.ntfy_topic, "title": title, "message": message,
-        "tags": tags or [], "priority": priority,
-    }).encode("utf-8")
+    payload = {"topic": cfg.ntfy_topic, "title": title, "message": message,
+               "tags": tags or [], "priority": priority}
+    if click:
+        payload["click"] = click  # tapping the alert opens this link
+    body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         cfg.ntfy_server.rstrip("/") + "/", data=body,
         headers={"Content-Type": "application/json"}, method="POST",

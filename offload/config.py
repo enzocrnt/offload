@@ -39,6 +39,15 @@ class Config:
     auto_eject: bool = False
     ntfy_topic: str = ""
     ntfy_server: str = "https://ntfy.sh"
+    # Sharing to Google Drive. Photos: "small" (2048 px copies without location), "full"
+    # (the JPGs as they are) or "none". The choices made in the share window are kept here.
+    share_photos: str = "small"
+    share_videos: bool = False
+    share_raw: bool = False
+    share_auto: bool = False  # upload on its own after every backup
+    share_folder: str = "offload"  # the folder in your Drive that shared shoots go in
+    google_client_id: str = ""
+    google_client_secret: str = ""
     extra_paths: list[Path] = field(default_factory=list)
     port: int = 8765
     # Demo only: slow reads down so a fake card on a fast SSD behaves like a real one.
@@ -99,6 +108,17 @@ def load(path: Path) -> Config:
     cfg.ntfy_topic = str(notify.get("ntfy_topic", ""))
     cfg.ntfy_server = str(notify.get("ntfy_server", cfg.ntfy_server))
 
+    share = data.get("share", {})
+    if share.get("photos") in ("small", "full", "none"):
+        cfg.share_photos = share["photos"]
+    cfg.share_videos = bool(share.get("videos", cfg.share_videos))
+    cfg.share_raw = bool(share.get("raw", cfg.share_raw))
+    cfg.share_auto = bool(share.get("auto", cfg.share_auto))
+    cfg.share_folder = str(share.get("folder", cfg.share_folder)).strip() or "offload"
+    google = data.get("google", {})
+    cfg.google_client_id = str(google.get("client_id", ""))
+    cfg.google_client_secret = str(google.get("client_secret", ""))
+
     cfg.port = int(data.get("dashboard", {}).get("port", cfg.port))
     cfg.demo_read_speed = float(data.get("demo", {}).get("read_mb_per_s", 0))
     return cfg
@@ -155,9 +175,23 @@ def dumps(cfg: Config) -> str:
         f"ntfy_topic = {_str(cfg.ntfy_topic)}",
         f"ntfy_server = {_str(cfg.ntfy_server)}",
         "",
+        "[share]",
+        "# Google Drive. photos: 'small' (2048 px, no location), 'full' or 'none'.",
+        f"photos = {_str(cfg.share_photos)}",
+        f"videos = {'true' if cfg.share_videos else 'false'}",
+        f"raw = {'true' if cfg.share_raw else 'false'}",
+        "# Upload on its own after every backup.",
+        f"auto = {'true' if cfg.share_auto else 'false'}",
+        "# The folder in your Drive that shared shoots go in.",
+        f"folder = {_str(cfg.share_folder)}",
+        "",
         "[dashboard]",
         f"port = {cfg.port}",
     ]
+    if cfg.google_client_id:
+        out += ["", "# Your own Google sign-in key (a Desktop app client from console.cloud.google.com).",
+                "[google]", f"client_id = {_str(cfg.google_client_id)}",
+                f"client_secret = {_str(cfg.google_client_secret)}"]
     if cfg.demo_read_speed:
         out += ["", "[demo]", f"read_mb_per_s = {cfg.demo_read_speed}"]
     return "\n".join(out) + "\n"
