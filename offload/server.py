@@ -96,6 +96,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(self.app.snapshot())
         elif path == "/api/history":
             self._json(self.app.history_snapshot())
+        elif path == "/api/about":
+            self._json(self.app.about())
         elif path == "/api/browse":
             where = (parse_qs(urlparse(self.path).query).get("path") or [""])[0]
             try:

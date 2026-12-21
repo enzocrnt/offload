@@ -1,6 +1,7 @@
 """What the dashboard shows: cards, jobs and drives, kept up to date in the background."""
 from __future__ import annotations
 
+import platform
 import queue
 import re
 import shutil
@@ -295,6 +296,17 @@ class App:
         record["cover"] = photos[-1] if photos else None
         record["safe"] = bool(s["status"] and s["status"]["safe"])
         self.history.add(record)
+
+    def about(self) -> dict:
+        """For the About page: version, what previews can be made, and where things are kept."""
+        from . import __version__
+        from .hashing import ALGO
+        return {
+            "version": __version__, "previews": thumbs.capabilities(), "checksum": ALGO,
+            "data_folder": str(home()), "config_path": str(self.cfg.path) if self.cfg.path else None,
+            "python": platform.python_version(), "system": f"{platform.system()} {platform.release()}",
+            "demo": self.demo_dir is not None,
+        }
 
     def history_snapshot(self) -> dict:
         return {
