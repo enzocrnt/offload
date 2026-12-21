@@ -92,24 +92,6 @@ D:\Photos\2026\2026-12-21_Graduation\Photos\20261221-143005_EOS-R6_IMG_0001.CR3
 - The capture time and camera come from each file's EXIF data (JPEG, CR3, CR2, NEF, ARW, DNG, RAF, ORF, RW2…), and from ffprobe for videos.
 - RAW + JPEG pairs (and sidecars like `.XMP` or Sony `.XML`) get matching names.
 - Photos taken before 4 AM count as the previous day, so a late event stays in one folder.
-- Change the pattern in Settings with `{date}`, `{day}`, `{shoot}`, `{camera}`, `{kind}`, `{original}`, `{seq}` and `{card}`. `{shoot}_{seq:04d}` gives `Graduation_0001.JPG`, numbered in the order the photos were taken.
-
-## Phone alerts
-
-Install the free [ntfy](https://ntfy.sh) app and subscribe to a hard-to-guess topic, like `offload-yourname-4821`. Enter the same topic in Settings and tap **Send a test**. You'll get "EOS_DIGITAL: safe to format" when a card is done. The dashboard can also show desktop alerts.
-
-## How files are named
-
-By default:
-
-```
-D:\Photos\2026\2026-12-21_Graduation\Photos\20261221-143005_EOS-R6_IMG_0001.CR3
-          year  day + shoot name     kind   capture time + camera + original name
-```
-
-- The capture time and camera come from each file's EXIF data (JPEG, CR3, CR2, NEF, ARW, DNG, RAF, ORF, RW2…), and from ffprobe for videos.
-- RAW + JPEG pairs (and sidecars like `.XMP` or Sony `.XML`) get matching names.
-- Photos taken before 4 AM count as the previous day, so a late event stays in one folder.
 - Change the pattern in `offload.toml` with `{date}`, `{day}`, `{shoot}`, `{camera}`, `{kind}`, `{original}`, `{seq}` and `{card}`. `{shoot}_{seq:04d}` gives `Graduation_0001.JPG`, numbered in the order the photos were taken.
 
 ## Phone alerts
