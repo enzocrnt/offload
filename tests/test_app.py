@@ -1,4 +1,6 @@
+import tempfile
 import time
+from pathlib import Path
 import unittest
 
 from offload.app import App
@@ -117,3 +119,21 @@ class JsonLogTests(Temp):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WatcherTests(unittest.TestCase):
+    def test_a_card_missing_one_check_is_not_plugged_in_again(self):
+        from unittest import mock
+        from offload import cards
+        with tempfile.TemporaryDirectory() as tmp:
+            card = cards._simulated(Path(tmp))
+            # Seen, missed once, seen again, then really gone.
+            polls = iter([[card], [], [card], [card], [], [], [], [], [], []])
+            events = []
+            with mock.patch.object(cards, "list_cards", lambda *a: next(polls, [])):
+                w = cards.CardWatcher(lambda c: events.append("in"), lambda c: events.append("out"), interval=0.01)
+                w.start()
+                time.sleep(0.4)
+                w.stop()
+                w.join(2)
+            self.assertEqual(events, ["in", "out"])

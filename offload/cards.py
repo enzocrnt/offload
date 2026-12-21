@@ -276,12 +276,16 @@ class CardWatcher(threading.Thread):
         exclude: Callable[[], Iterable[Path]] = lambda: (),
         interval: float = 1.0,
         real: bool = True,
+        misses: int = 3,
     ):
         super().__init__(daemon=True, name="card-watcher")
         self.on_insert, self.on_remove = on_insert, on_remove
         self.extra, self.exclude = extra, exclude
         self.interval = interval
         self.real = real
+        # A busy card can miss one check (Windows is still reading it, or the reader hiccups).
+        # Only call it removed after this many misses in a row, or it would "plug in" again and again.
+        self.misses = max(1, misses)
         self._stop_event = threading.Event()
 
     def stop(self) -> None:
@@ -289,17 +293,21 @@ class CardWatcher(threading.Thread):
 
     def run(self) -> None:
         known: dict[str, Card] = {}
+        missed: dict[str, int] = {}
         while not self._stop_event.is_set():
             try:
                 current = {c.id: c for c in list_cards(list(self.extra()), list(self.exclude()), self.real)}
             except Exception as e:  # keep watching even if one poll goes wrong
                 print(f"[offload] card check failed: {e}", file=sys.stderr)
-                current = known
+                current = dict(known)
             for cid, card in current.items():
+                missed.pop(cid, None)
                 if cid not in known:
                     self.on_insert(card)
-            for cid, card in known.items():
-                if cid not in current:
-                    self.on_remove(card)
-            known = current
+                known[cid] = card
+            for cid in [c for c in known if c not in current]:
+                missed[cid] = missed.get(cid, 0) + 1
+                if missed[cid] >= self.misses:
+                    del missed[cid]
+                    self.on_remove(known.pop(cid))
             self._stop_event.wait(self.interval)
