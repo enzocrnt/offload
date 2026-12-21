@@ -4,6 +4,7 @@ import { $, bytes, esc, icon, onAction, onInput, post, setHTML } from "./util.js
 import { refresh } from "./shell.js";
 import { pref, setPref } from "./celebrate.js";
 import { confirmBox } from "./dialogs.js";
+import { pickFolder } from "./picker.js";
 
 let draft = null; // the settings being edited
 let saved = null; // the settings as last saved, to tell what changed
@@ -113,7 +114,7 @@ function driveCard(d, s, warning) {
       <input class="dc-name" value="${esc(d.name)}" data-input="drive-name" data-id="${d._id}" maxlength="40" placeholder="Drive name" aria-label="Drive name" spellcheck="false">
       <div class="dc-path-row">
         <input class="input mono dc-path" value="${esc(d.path)}" data-input="drive-path" data-id="${d._id}" placeholder="D:\\Photos" spellcheck="false" aria-label="Folder for ${esc(d.name)}">
-        <span class="dc-browse" data-browse="${d._id}"></span>
+        <button class="btn outline small dc-browse" data-action="browse-drive" data-id="${d._id}">${icon("folder")}Browse…</button>
       </div>
       <div class="dc-meta">${meta}</div>
       ${warning ? `<div class="dc-warn">${icon("alert")}${esc(warning)}</div>` : ""}
@@ -213,17 +214,24 @@ export function addDrive(path = "", info = {}) {
   return d;
 }
 
-export let addDriveFlow = async () => {
-  const d = addDrive();
-  redraw();
-  const input = document.querySelector(`.dc-path[data-id="${d._id}"]`);
-  if (input) input.focus();
-};
-export function setAddDriveFlow(fn) {
-  addDriveFlow = fn;
-}
+/** The folders other drives already use, so the picker can say so. */
+const usedBy = (except) => draft.destinations.filter((d) => d !== except && String(d.path).trim()).map((d) => ({ name: d.name, path: d.path }));
 
-onAction("add-drive", () => addDriveFlow());
+onAction("add-drive", async () => {
+  const pick = await pickFolder({ title: "Add a backup drive", used: usedBy(null) });
+  if (!pick) return;
+  addDrive(pick.path, pick);
+  redraw();
+});
+onAction("browse-drive", async (el) => {
+  const d = byId(el.dataset.id);
+  if (!d) return;
+  const pick = await pickFolder({ title: `Choose a folder for ${d.name || "this drive"}`, start: d.path, used: usedBy(d) });
+  if (!pick) return;
+  Object.assign(d, { path: pick.path, _free: pick.free, _total: pick.total });
+  problem = "";
+  redraw();
+});
 onAction("remove-drive", async (el) => {
   const d = byId(el.dataset.id);
   if (!d) return;
