@@ -7,8 +7,8 @@ build/
 *.egg-info/
 
 # Demo files made by `python -m offload demo`
-demo/
-demo-preview/
+/demo/
+/demo-preview/
 
 # Personal settings (drive paths, ntfy topic)
 offload.toml
@@ -17,3 +17,6 @@ offload.toml
 .claude/settings.local.json
 .DS_Store
 Thumbs.db
+
+# The website, built by tools/build_site.py
+_site/
