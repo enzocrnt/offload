@@ -6,6 +6,12 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "offload", "demo", "--dir", "demo-preview", "--no-browser", "--port", "8780"],
       "port": 8780
+    },
+    {
+      "name": "site-preview",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8792", "--bind", "127.0.0.1", "--directory", "_site"],
+      "port": 8792
     }
   ]
 }
