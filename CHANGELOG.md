@@ -2,6 +2,19 @@
 
 All notable changes to offload. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+- One backup folder is now the default: a card is safe to format once every file has one checked copy. Adding a second drive in Settings asks for two copies, and removing it goes back to one. The demo still copies to two drives.
+
+### Added
+- The first time offload runs, a pop-up asks where photos should go, suggesting a folder in Pictures. It doesn't come back once a folder is saved, and a card that was waiting starts copying right away.
+- The Save bar in Settings turns green and says "Settings saved." when saving works.
+
+### Fixed
+- A card that missed one check (Windows still reading it, or a reader hiccup) was treated as pulled out and plugged in again, over and over. It now has to be missing for three checks in a row.
+- The same message showing several times in the corner now shows once with a count, like "card plugged in (×4)".
+
 ## [0.1.0] - 2026-12-21
 
 The first release: plug in an SD card and walk away.
@@ -33,4 +46,5 @@ The first release: plug in an SD card and walk away.
 - A website with an online demo that runs in the browser: https://enzocrnt.github.io/offload/
 - The dashboard only listens on `127.0.0.1` and refuses requests from other websites.
 
+[Unreleased]: https://github.com/enzocrnt/offload/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/enzocrnt/offload/releases/tag/v0.1.0

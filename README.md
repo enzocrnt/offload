@@ -58,7 +58,7 @@ This makes a fake Canon card with 24 photos (JPG + RAW) and 2 clips, plus two pr
 python -m offload
 ```
 
-The first time, open **Settings** and click **Add a backup drive** to pick where copies go, ideally two different drives (say, an external SSD and a second internal drive). Then leave the dashboard open: when a card with a `DCIM` folder is plugged in, offload starts on its own, and when it's done you'll hear a chime and see **safe to format**.
+The first time, offload asks where your photos should go: pick a folder (it suggests one in Pictures) and that's it. Leave the dashboard open: when a card with a `DCIM` folder is plugged in, offload copies it, checks every file, and when it's done you'll hear a chime and see **safe to format**. For extra safety, add a second backup drive (say, an external SSD) in **Settings**, and offload copies to both and waits for both.
 
 You can also save your drives from the terminal: `python -m offload init --dest "D:\Photos" --dest "E:\Backup"` on Windows, or `python3 -m offload init --dest /Volumes/SSD/Photos --dest ~/Pictures/Backup` on a Mac.
 
