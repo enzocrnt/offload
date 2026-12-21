@@ -87,9 +87,9 @@ function idleHero(s) {
     return [badge("blue", "drive"), `
       <p class="eyebrow">Welcome to offload</p>
       <h2 class="hero-title">Choose where your photos go</h2>
-      <p class="hero-sub">Pick two backup drives, like an external SSD and a USB drive. offload copies every card to both,
-        checks each copy, and only then tells you it's safe to format.</p>
-      <div class="hero-actions"><a class="btn primary" href="#/settings">${icon("folder-plus")}Choose backup drives</a></div>`];
+      <p class="hero-sub">Pick a folder for your photos, like one in Pictures or on an external drive. offload copies every card
+        there, checks each copy, and only then tells you it's safe to format.</p>
+      <div class="hero-actions"><button class="btn primary" data-action="setup">${icon("folder-plus")}Choose a folder</button></div>`];
   }
   const target = s.destinations.find((d) => d.enabled);
   const where = target && s.next_folder ? joinPath(target.path, s.next_folder) : "";
@@ -116,7 +116,7 @@ function cardHero(s, c, ph) {
   const eyebrow = `<p class="eyebrow">${meta(c)}</p>`;
   const noDrives = !s.destinations.some((d) => d.enabled);
   const goButton = (text) => noDrives
-    ? `<a class="btn primary" href="#/settings">${icon("folder-plus")}Choose backup drives</a>`
+    ? `<button class="btn primary" data-action="setup">${icon("folder-plus")}Choose where photos go</button>`
     : `<button class="btn primary" data-action="offload" data-card="${esc(c.id)}">${icon("copy")}${text}</button>`;
   const checkAgain = `<button class="btn ghost" data-action="check" data-card="${esc(c.id)}">${icon("refresh")}Check again</button>`;
 

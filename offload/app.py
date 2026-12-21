@@ -423,9 +423,20 @@ class App:
         Renderer.from_config(new, "Graduation", "EOS_DIGITAL").relpath(sample)
 
         config_mod.save(new)
+        had_drives = any(d.enabled for d in self.cfg.destinations)
         self.cfg = new
         self.log("Settings saved")
+        if not had_drives and new.auto_start and any(d.enabled for d in new.destinations):
+            self._start_waiting_cards()
         return self.settings()
+
+    def _start_waiting_cards(self) -> None:
+        """Cards plugged in before there was anywhere to copy to start as soon as there is."""
+        with self.lock:
+            waiting = [cid for cid, e in self.cards.items()
+                       if e["present"] and e["status"] and not e["status"]["safe"] and not e["status"]["empty"]]
+        for cid in waiting:
+            self.start_job(cid, self.next_shoot)
 
     def preview_name(self, data: dict) -> str:
         sample = MediaFile(rel="DCIM/100CANON/IMG_0042.CR3", path=Path("IMG_0042.CR3"), size=0,

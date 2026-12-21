@@ -5,6 +5,7 @@ import * as settings from "./settings.js";
 import "./toasts.js";
 import "./celebrate.js";
 import "./tab.js";
+import "./setup.js";
 
 addPage("dashboard", dashboard);
 addPage("settings", settings);

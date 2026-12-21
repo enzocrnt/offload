@@ -137,3 +137,17 @@ class WatcherTests(unittest.TestCase):
                 w.stop()
                 w.join(2)
             self.assertEqual(events, ["in", "out"])
+
+
+class FirstSetupTests(Temp):
+    def test_a_waiting_card_starts_once_a_folder_is_chosen(self):
+        card = card_for_path(make_fake_card(self.tmp / "EOS_DIGITAL", photos=2, raw_mb=0.1, videos=0))
+        app = App(Config(path=self.tmp / "offload.toml"))
+        app.worker.start()
+        app._on_insert(card)
+        self.assertTrue(wait(lambda: app.cards[card.id]["status"] is not None))
+        self.assertFalse(app.jobs, "nothing should copy before there's a folder")
+        app.update_settings({"destinations": [{"name": "Photos", "path": str(self.tmp / "out")}]})
+        self.assertTrue(app.jobs, "the waiting card should start copying")
+        self.assertTrue(wait(lambda: app.jobs[0].state not in ACTIVE))
+        self.assertEqual(app.jobs[0].state, "done", app.jobs[0].message)

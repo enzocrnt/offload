@@ -626,3 +626,15 @@ dialog[open] { animation: dlg-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
 .pk-chosen .mono { font: 13px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pk-chosen small { color: var(--muted); white-space: nowrap; }
 .pk-chosen.none { color: var(--faint); }
+
+/* ----- first-run setup --------------------------------------------------------------------------------------- */
+.setup { width: min(560px, 94vw); padding: 30px 30px 24px; }
+.setup-logo { display: block; margin-bottom: 16px; border-radius: 12px; }
+.setup h2 { font-size: 21px; }
+.setup-path { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.setup-path .input { flex: 1; min-width: 0; height: 42px; }
+.setup-path .btn { height: 42px; }
+.setup-folder { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 10px; background: var(--blue-soft); color: var(--blue-hi); }
+.setup-problem { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: #fca5a5; font-size: 13px; }
+.setup-hint { display: flex; gap: 8px; margin: 16px 0 22px; color: var(--muted); font-size: 13px; }
+.setup-hint .i, .setup-problem .i { width: 16px; height: 16px; flex: none; margin-top: 1px; }

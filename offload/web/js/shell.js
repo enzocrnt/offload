@@ -132,7 +132,7 @@ function renderShell() {
       cls = "busy";
       text = `Reading ${esc(reading.card_label || reading.label)}\u2026`;
     } else if (!s.destinations.length) {
-      text = "Set up your backup drives to start";
+      text = "Choose where photos go to start";
     }
   }
   const el = $("#watchStatus");
