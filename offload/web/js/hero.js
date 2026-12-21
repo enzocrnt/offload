@@ -20,6 +20,7 @@ export function phase(c) {
 }
 
 const errors = new Map(); // card id -> the last problem an action ran into
+const shootNames = new Map(); // card id -> the shoot name typed for it
 
 const camera = `<svg class="hero-art" viewBox="0 0 240 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
   <path d="M30 52h38l14-20h76l14 20h38a14 14 0 0 1 14 14v76a14 14 0 0 1-14 14H30a14 14 0 0 1-14-14V66a14 14 0 0 1 14-14z"/>
@@ -41,10 +42,10 @@ function drivesText(s) {
   return on.length ? listOf(on) : "your backup drives";
 }
 
-function shootInput(c, value = "") {
+function shootInput(c) {
   return `<label class="shoot">
     ${icon("tag")}
-    <input class="input" data-shoot-for="${esc(c.id)}" data-enter="offload" data-card="${esc(c.id)}" value="${esc(value)}"
+    <input class="input" data-shoot-for="${esc(c.id)}" data-enter="offload" data-input="card-shoot" data-card="${esc(c.id)}" value="${esc(shootNames.get(c.id) || "")}"
       placeholder="Shoot name (optional)" maxlength="60" aria-label="Shoot name" autocomplete="off" spellcheck="false">
   </label>`;
 }
@@ -206,6 +207,7 @@ const saveNextShoot = debounce(async (value) => {
   refresh();
 }, 350);
 onInput("next-shoot", (el) => saveNextShoot(el.value.trim()));
+onInput("card-shoot", (el) => shootNames.set(el.dataset.card, el.value));
 
 /** Show a problem under the hero's buttons, for the card it's about. */
 export function setProblem(cardId, text) {

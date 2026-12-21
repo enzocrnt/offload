@@ -134,6 +134,17 @@ function update(x, y) {
   for (const at of [...y.attributes]) {
     if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
   }
+  // Once someone has typed in a field or clicked a box, its attributes no longer change what
+  // it shows, so set what it shows too: unless it's the field being typed in right now.
+  if (x.tagName === "INPUT") {
+    if (x.type === "checkbox" || x.type === "radio") {
+      if (x.checked !== y.hasAttribute("checked")) x.checked = y.hasAttribute("checked");
+    } else if (document.activeElement !== x && x.value !== (y.getAttribute("value") ?? "")) {
+      x.value = y.getAttribute("value") ?? "";
+    }
+  } else if (x.tagName === "OPTION" && document.activeElement !== x.parentElement && x.selected !== y.hasAttribute("selected")) {
+    x.selected = y.hasAttribute("selected");
+  }
   if (!y.hasAttribute("data-own")) patch(x, y);
 }
 
