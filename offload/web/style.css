@@ -184,3 +184,111 @@ select.input { padding-right: 30px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ----- dashboard: card tabs and drives ------------------------------------------------------ */
+.card-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.card-tab {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer;
+}
+.card-tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.03); }
+.card-tab.on { color: var(--text); border-color: rgba(59, 108, 252, 0.6); background: var(--blue-soft); }
+.card-tab .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.card-tab .note { color: var(--faint); font-weight: 500; }
+.card-tab.t-safe .dot { background: var(--green); }
+.card-tab.t-copying .dot, .card-tab.t-scanning .dot, .card-tab.t-checking .dot, .card-tab.t-queued .dot { background: var(--blue-hi); animation: blink 1s ease-in-out infinite alternate; }
+.card-tab.t-new .dot, .card-tab.t-partial .dot { background: var(--amber); }
+.card-tab.t-failed .dot { background: var(--red); }
+@keyframes blink { from { opacity: 0.35; } }
+
+.drive-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.drive-chip {
+  position: relative; display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px 0 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); cursor: pointer; text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+.drive-chip:hover { border-color: var(--line-2); background: var(--panel-2); }
+.drive-chip > .i { color: var(--blue-hi); }
+.drive-chip span { display: grid; line-height: 1.2; }
+.drive-chip b { font-size: 13px; font-weight: 600; }
+.drive-chip small { color: var(--muted); font-size: 11.5px; }
+.drive-chip.gone > .i, .drive-chip.off > .i { color: var(--faint); }
+.drive-chip.off { opacity: 0.55; }
+.drive-chip.gone small { color: #fcd34d; }
+.warn-dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+
+/* ----- dashboard: the hero ------------------------------------------------------------------- */
+.hero {
+  --tone: var(--blue); --tone-soft: rgba(59, 108, 252, 0.16);
+  position: relative; display: flex; align-items: center; gap: 26px; min-height: 172px; padding: 28px 32px;
+  border-radius: 20px; border: 1px solid var(--line); background: var(--panel); overflow: hidden; isolation: isolate;
+}
+.hero::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(100deg, var(--tone-soft) 0%, transparent 62%);
+  transition: background 0.4s;
+}
+.hero.safe { --tone: var(--green); --tone-soft: rgba(34, 197, 94, 0.2); border-color: rgba(34, 197, 94, 0.25); }
+.hero.warn { --tone: var(--amber); --tone-soft: rgba(245, 158, 11, 0.13); border-color: rgba(245, 158, 11, 0.22); }
+.hero.bad { --tone: var(--red); --tone-soft: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.25); }
+.hero.busy { --tone: var(--blue); --tone-soft: rgba(59, 108, 252, 0.16); border-color: rgba(59, 108, 252, 0.25); }
+.hero.idle { --tone: var(--blue); --tone-soft: rgba(59, 108, 252, 0.09); }
+.hero:not(.safe):not(.warn):not(.bad):not(.busy):not(.idle) { --tone: var(--faint); --tone-soft: rgba(255, 255, 255, 0.04); }
+.hero-art { position: absolute; right: -6px; bottom: -22px; width: 250px; color: var(--tone); opacity: 0.1; z-index: -1; pointer-events: none; }
+.hero-body { min-width: 0; flex: 1; }
+.hero.enter .hero-body > * { animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.hero.enter .hero-body > :nth-child(2) { animation-delay: 0.04s; }
+.hero.enter .hero-body > :nth-child(3) { animation-delay: 0.08s; }
+.hero.enter .hero-body > :nth-child(n + 4) { animation-delay: 0.12s; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+.eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 12.5px; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-title { margin: 0; font: 650 26px/1.2 var(--font-display); letter-spacing: -0.015em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hero-sub { margin: 6px 0 0; color: #b4bccd; font-size: 15px; max-width: 640px; }
+.hero-file { margin: 6px 0 0; font: 12px var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 560px; }
+.hero-actions { display: flex; align-items: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+.hero-note { color: var(--faint); font-size: 12.5px; }
+.hero-error { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; color: #fca5a5; }
+.hero .facts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.tag-pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); color: #cdd5e4; font: 600 13px var(--font); }
+.tag-pill .i { width: 14px; height: 14px; }
+
+.shoot { position: relative; display: inline-flex; align-items: center; }
+.shoot > .i { position: absolute; left: 12px; width: 16px; height: 16px; color: var(--faint); pointer-events: none; }
+.shoot .input { padding-left: 36px; width: 260px; }
+.next-shoot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 18px; }
+.goes-to { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; color: var(--muted); font-size: 12.5px; }
+.goes-to span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.goes-to b { color: #cdd5e4; font-weight: 600; }
+.goes-to i { color: var(--faint); font-style: normal; margin: 0 2px; }
+.goes-to .i { width: 15px; height: 15px; color: var(--faint); }
+
+/* The round badge on the left of the hero. */
+.badge {
+  position: relative; display: grid; place-items: center; width: 84px; height: 84px; flex: none; border-radius: 50%;
+  background: var(--tone-soft); color: var(--tone);
+}
+.badge > .i { width: 38px; height: 38px; stroke-width: 1.7; }
+.badge.safe { background: var(--green); color: #fff; box-shadow: 0 0 0 8px rgba(34, 197, 94, 0.14), 0 12px 32px -6px rgba(34, 197, 94, 0.55); animation: pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.badge.safe > .i { width: 42px; height: 42px; stroke-width: 2.6; stroke-dasharray: 30; stroke-dashoffset: 30; animation: draw 0.45s 0.25s ease-out forwards; }
+.badge.safe .glow { position: absolute; inset: -8px; border-radius: 50%; border: 2px solid rgba(74, 222, 128, 0.6); animation: halo 1.4s 0.2s ease-out both; }
+.badge.amber { background: var(--amber-soft); color: var(--amber); }
+.badge.red { background: var(--red-soft); color: var(--red); }
+.badge.gray { background: rgba(255, 255, 255, 0.05); color: var(--muted); }
+.badge.blue { background: var(--blue-soft); color: var(--blue-hi); }
+.badge.idle { background: var(--blue-soft); color: var(--blue-hi); }
+.badge .radar { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(91, 134, 255, 0.45); animation: radar 2.6s ease-out infinite; }
+.badge .radar.r2 { animation-delay: 1.3s; }
+.badge.wait { background: var(--blue-soft); color: var(--blue-hi); }
+.badge .orbit { position: absolute; inset: 0; border-radius: 50%; border: 3px solid rgba(91, 134, 255, 0.18); border-top-color: var(--blue-hi); animation: spin 1s linear infinite; }
+.badge.wait > .i { width: 32px; height: 32px; }
+.badge.ring { background: none; }
+.badge.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.badge.ring circle { fill: none; stroke-width: 7; }
+.badge.ring .track { stroke: rgba(91, 134, 255, 0.15); }
+.badge.ring .fill { stroke: var(--blue-hi); stroke-linecap: round; transition: stroke-dashoffset 0.5s ease; filter: drop-shadow(0 0 6px rgba(91, 134, 255, 0.55)); }
+.badge.ring b { font: 650 22px/1 var(--font-display); color: var(--text); }
+.badge.ring small { font-size: 12px; color: var(--muted); margin-left: 1px; }
+@keyframes pop { from { transform: scale(0.4); opacity: 0; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes halo { from { transform: scale(0.85); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+@keyframes radar { from { transform: scale(0.95); opacity: 0.9; } to { transform: scale(1.55); opacity: 0; } }

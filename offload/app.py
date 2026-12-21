@@ -352,7 +352,7 @@ class App:
                               "status": e["status"], "job": latest,
                               "cover": cover if thumbs.has(cover) else None,
                               "ejectable": (card.removable and not card.simulated) or self._is_demo(card),
-                              "ejecting": bool(e.get("ejecting"))})
+                              "ejecting": bool(e.get("ejecting")), "ejected": bool(e.get("ejected"))})
         return {
             "cards": cards,
             "jobs": jobs[:12],
