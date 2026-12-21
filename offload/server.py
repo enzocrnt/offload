@@ -17,6 +17,12 @@ from . import browse, notify, thumbs
 from .app import App
 
 WEB = Path(__file__).parent / "web"
+# Set here because Windows' registry can map .js to text/plain, which breaks JavaScript modules.
+TYPES = {
+    ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
+    ".jpg": "image/jpeg", ".ico": "image/x-icon", ".json": "application/json; charset=utf-8",
+}
 
 
 def open_folder(path: str) -> None:
@@ -52,9 +58,7 @@ class Handler(BaseHTTPRequestHandler):
         if not path.is_file() or not path.is_relative_to(root):
             self._send(404, b"Not found", "text/plain")
             return
-        ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        if ctype.startswith("text/") or ctype.endswith("javascript"):
-            ctype += "; charset=utf-8"
+        ctype = TYPES.get(path.suffix.lower()) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         self._send(200, path.read_bytes(), ctype)
 
     def _thumb(self, tid: str) -> None:
