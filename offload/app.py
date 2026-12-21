@@ -19,6 +19,7 @@ from .ledger import Ledger, card_status
 from .media import MediaFile
 from .paths import home
 from .planner import Renderer
+from .rename import RenameError, rename_shoot
 
 
 def took(seconds: float) -> str:
@@ -62,6 +63,7 @@ class App:
             exclude=lambda: [d.path for d in self.cfg.destinations],
         )
         self.worker = threading.Thread(target=self._work, daemon=True, name="offload-worker")
+        self.files_lock = threading.Lock()  # held while copying or renaming: never both at once
         self.history = JsonLog(home() / "history.jsonl", keep=500)  # finished offloads
         self.activity = JsonLog(home() / "activity.jsonl", keep=300)  # the live feed
 
@@ -171,7 +173,8 @@ class App:
                             self.log(f"Copying {j.files_total} files ({human_bytes(j.bytes_total)}) from "
                                      f"{j.card.label} to {_names(drives)}", card=j.card)
 
-            job.run(update)
+            with self.files_lock:
+                job.run(update)
             if job.started:
                 self._finished(job)
                 if job.state == "done" and self.cfg.auto_eject:
@@ -210,6 +213,37 @@ class App:
         else:
             self.log(f"{card.label} ejected. Some files on it aren't backed up yet.", "warn", card)
         return None
+
+    def rename_shoot(self, job_id: str, shoot: str) -> dict:
+        """Give a finished offload a (new) shoot name, moving its folders on every drive."""
+        shoot = str(shoot or "").strip()
+        if len(shoot) > 60:
+            raise ValueError("Keep the shoot name under 60 characters.")
+        job = self.job(job_id)
+        if job is None:
+            raise ValueError("That offload was before offload last started, so it can't be renamed here.")
+        if not self.files_lock.acquire(blocking=False):
+            raise ValueError("Wait for the copy to finish, then rename the shoot.")
+        try:
+            with self.lock:
+                if any(j.card.id == job.card.id and j.state in ACTIVE for j in self.jobs):
+                    raise ValueError("Wait for the copy to finish, then rename the shoot.")
+            old = job.shoot
+            try:
+                result = rename_shoot(job, shoot)
+            except RenameError as e:
+                raise ValueError(str(e)) from None
+            except OSError as e:
+                self.log(f"Couldn't finish renaming {job.card.label}'s shoot: {e.strerror or e}", "error", job.card)
+                raise ValueError(f"Some files couldn't be moved: {e.strerror or e}") from None
+        finally:
+            self.files_lock.release()
+        self.history.update("id", job.id, {"shoot": job.shoot, "open_path": job.open_path})
+        if result["moved"]:
+            self.log(f"Renamed the shoot {old or '(no name)'} to {shoot or '(no name)'}: moved "
+                     f"{result['moved']} files on {result['drives']} drive{'s' if result['drives'] != 1 else ''}",
+                     "ok", job.card)
+        return {**result, "shoot": job.shoot, "open_path": job.open_path}
 
     def _is_demo(self, card: Card) -> bool:
         demo = self._demo_card()

@@ -47,6 +47,16 @@ class JsonLog:
                 pass  # the feed still works in memory
             return item
 
+    def update(self, key: str, value, changes: dict) -> bool:
+        """Change the item whose `key` is `value` (for example a renamed shoot)."""
+        with self.lock:
+            for item in self.items:
+                if item.get(key) == value:
+                    item.update(changes)
+                    self._rewrite()
+                    return True
+        return False
+
     def newest(self, limit: int | None = None) -> list[dict]:
         with self.lock:
             items = list(self.items)

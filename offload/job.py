@@ -119,6 +119,8 @@ class Job:
         self.dests: list[dict] = []
         self.cameras: list[str] = []
         self.open_path: str | None = None
+        self.items: list | None = None  # the plan, kept so the shoot can be renamed later
+        self.used: list[Destination] = []  # the drives this offload copied to
         self._cancel = threading.Event()
         self._read_rate = RateMeter()
         self._work_rate = RateMeter()
@@ -284,6 +286,7 @@ class Job:
             raise JobError("There isn't enough space on any backup drive.")
         work = todo(avail)
 
+        self.items, self.used = items, list(avail)
         self.files_total = len(work)
         self.files_already = len(items) - len(work)
         self.bytes_total = sum(item.src.size for item, _ in work)
