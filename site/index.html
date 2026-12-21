@@ -66,15 +66,23 @@
 
     <section id="install" class="install">
       <h2>Install</h2>
+      <div class="os" role="tablist" aria-label="Your computer">
+        <button role="tab" data-os="win" aria-selected="true">Windows</button>
+        <button role="tab" data-os="unix" aria-selected="false">macOS / Linux</button>
+      </div>
       <ol>
-        <li><b>Get Python 3.11 or newer</b> from <a href="https://www.python.org/downloads/">python.org</a>. On Windows, tick <i>Add python.exe to PATH</i> in the installer.</li>
-        <li><b>Install offload</b> in a terminal (PowerShell on Windows, Terminal on a Mac):
-          <div class="cmd"><code>pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"</code><button data-copy>Copy</button></div>
-          <span class="hint">On a Mac or Linux, use <code>pip3</code> if <code>pip</code> isn't found.</span></li>
+        <li><b>Get Python 3.11 or newer</b> from <a href="https://www.python.org/downloads/">python.org</a>.
+          <span data-show="win">In the installer, tick <i>Add python.exe to PATH</i> before clicking Install.</span>
+          <span data-show="unix" hidden>Most Macs and Linux computers can use the version from python.org or their package manager.</span></li>
+        <li><b>Install offload</b> in <span data-show="win">PowerShell</span><span data-show="unix" hidden>Terminal</span>:
+          <div class="cmd"><code data-win='python -m pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"'
+            data-unix='python3 -m pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"'>python -m pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"</code><button data-copy>Copy</button></div></li>
         <li><b>Try it with a fake card</b>, no card reader needed:
-          <div class="cmd"><code>offload demo</code><button data-copy>Copy</button></div></li>
-        <li><b>Use it for real:</b> run <code>offload</code>, open <i>Settings</i>, add your backup drives, and plug in a card.
-          <div class="cmd"><code>offload</code><button data-copy>Copy</button></div></li>
+          <div class="cmd"><code data-win="python -m offload demo" data-unix="python3 -m offload demo">python -m offload demo</code><button data-copy>Copy</button></div>
+          <span class="hint">It makes a <code>demo</code> folder wherever your terminal is, so you can delete it after.</span></li>
+        <li><b>Use it with your cards:</b> start it, open <i>Settings</i>, add your backup drives, and plug in a card.
+          <div class="cmd"><code data-win="python -m offload" data-unix="python3 -m offload">python -m offload</code><button data-copy>Copy</button></div>
+          <span class="hint">Says Python isn't found? Reinstall Python with <i>Add python.exe to PATH</i> ticked, or use <code>py</code> instead of <code>python</code> on Windows.</span></li>
       </ol>
       <p class="note">offload runs entirely on your computer. Your photos are never uploaded, and the dashboard only listens on
         <code>127.0.0.1</code>, so other devices and websites can't reach it.</p>
@@ -88,6 +96,13 @@
   </footer>
 
   <script>
+    function pickOS(os) {
+      for (const tab of document.querySelectorAll("[data-os]")) tab.setAttribute("aria-selected", String(tab.dataset.os === os));
+      for (const el of document.querySelectorAll("[data-show]")) el.hidden = el.dataset.show !== os;
+      for (const code of document.querySelectorAll("code[data-win]")) code.textContent = code.dataset[os];
+    }
+    for (const tab of document.querySelectorAll("[data-os]")) tab.addEventListener("click", () => pickOS(tab.dataset.os));
+    pickOS(/Mac|Linux|X11|CrOS/.test(navigator.userAgent) && !/Windows/.test(navigator.userAgent) ? "unix" : "win");
     for (const b of document.querySelectorAll("[data-copy]")) {
       b.addEventListener("click", async () => {
         try {
