@@ -198,9 +198,9 @@ def _video(src: Path, out: Path) -> bool:
     return False
 
 
-def make(tid: str, src: Path, ext: str, kind: str) -> bool:
+def make(tid: str, src: Path, ext: str, kind: str, out: Path | None = None) -> bool:
     """Make the preview for `tid` from `src`. False when this kind of file has none."""
-    out = path_for(tid)
+    out = out or path_for(tid)
     if out.exists():
         return True
     try:
@@ -213,31 +213,36 @@ def make(tid: str, src: Path, ext: str, kind: str) -> bool:
 class _Maker(threading.Thread):
     def __init__(self) -> None:
         super().__init__(daemon=True, name="previews")
-        self.pending: deque[tuple[str, Path, str, str]] = deque(maxlen=8)  # when behind, skip old ones
+        self.pending: deque[tuple] = deque(maxlen=8)  # when behind, skip old ones
         self.cv = threading.Condition()
         self.failed: set[str] = set()
+        self.working = False
 
     def request(self, tid: str, src: Path, ext: str, kind: str) -> None:
         if tid in self.failed or has(tid):
             return
         with self.cv:
             if all(p[0] != tid for p in self.pending):
-                self.pending.append((tid, Path(src), ext, kind))
-                self.cv.notify()
+                # Decide where it goes now: the offload folder can't change under us.
+                self.pending.append((tid, Path(src), ext, kind, path_for(tid)))
+                self.cv.notify_all()
 
     def run(self) -> None:
         _prune()
         while True:
             with self.cv:
                 while not self.pending:
+                    self.working = False
+                    self.cv.notify_all()
                     self.cv.wait()
-                tid, src, ext, kind = self.pending.pop()  # newest first: that's what's on screen
-            if not make(tid, src, ext, kind):
+                self.working = True
+                tid, src, ext, kind, out = self.pending.pop()  # newest first: that's what's on screen
+            if not make(tid, src, ext, kind, out):
                 self.failed.add(tid)
 
-    def idle(self) -> bool:
+    def wait_idle(self, timeout: float = 30) -> bool:
         with self.cv:
-            return not self.pending
+            return self.cv.wait_for(lambda: not self.pending and not self.working, timeout)
 
 
 _maker: _Maker | None = None
@@ -255,6 +260,11 @@ def maker() -> _Maker:
 
 def request(tid: str, src: Path, ext: str, kind: str) -> None:
     maker().request(tid, src, ext, kind)
+
+
+def wait_idle(timeout: float = 30) -> bool:
+    """For tests: wait until every requested preview is made (or given up on)."""
+    return _maker is None or _maker.wait_idle(timeout)
 
 
 def _prune() -> None:

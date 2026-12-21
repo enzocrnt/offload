@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from offload import copier, hashing
+from offload import copier, hashing, thumbs
 from offload.cards import card_for_path, looks_like_card
 from offload.config import Config, Destination
 from offload.fakecard import add_photos, make_fake_card
@@ -20,6 +20,7 @@ class Temp(unittest.TestCase):
         self._env.start()
 
     def tearDown(self):
+        thumbs.wait_idle()  # previews are made in the background: let them land first
         self._env.stop()
         self._tmp.cleanup()
 
