@@ -122,6 +122,17 @@ class JobTests(Temp):
         more = Job(self.card, self.cfg).run()
         self.assertEqual((more.state, more.files_total), ("done", 2))
 
+    def test_snapshot_counts_shots_and_tracks_each_drive(self):
+        job = Job(self.card, self.cfg).run()
+        s = job.snapshot()
+        st = s["stats"]
+        self.assertEqual((st["photos"], st["photo_files"], st["raw"], st["videos"]), (3, 6, 3, 1))
+        self.assertEqual(st["files"], 7)
+        for d in s["dests"]:
+            self.assertEqual(d["total"], job.bytes_total)
+            self.assertEqual((d["written"], d["verified"]), (d["total"], d["total"]))
+        self.assertGreater(s["elapsed"], 0)
+
     def test_deleted_copy_means_not_safe(self):
         Job(self.card, self.cfg).run()
         victim = next(p for p in (self.tmp / "B").rglob("*.CR3"))

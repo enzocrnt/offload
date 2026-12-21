@@ -17,6 +17,7 @@ from .cards import Card
 from .config import Config, Destination
 from .ledger import Ledger, card_status
 from .media import scan_card
+from .media import stats as media_stats
 from .planner import Renderer, plan
 
 ACTIVE = ("queued", "scanning", "copying")
@@ -62,6 +63,15 @@ def _existing_parent(p: Path) -> Path:
     return p
 
 
+def drive_of(path: Path) -> str:
+    """'D:' on Windows, the volume name on macOS, else ''."""
+    path = Path(path)
+    if path.drive:
+        return path.drive.upper()
+    parts = path.parts
+    return parts[2] if len(parts) > 2 and parts[1] == "Volumes" else ""
+
+
 def destination_problem(dest: Path, card_root: Path) -> str | None:
     anchor = Path(dest.anchor) if dest.anchor else None
     if anchor and not anchor.exists():
@@ -93,15 +103,19 @@ class Job:
         self.scan_done = self.scan_total = 0
         self.current = ""
         self.started: float | None = None
+        self.copy_started: float | None = None
         self.finished: float | None = None
         self.errors: list[str] = []
         self.status: dict | None = None
+        self.stats: dict | None = None
         self.dests: list[dict] = []
         self.cameras: list[str] = []
         self.open_path: str | None = None
         self._cancel = threading.Event()
         self._read_rate = RateMeter()
         self._work_rate = RateMeter()
+        self._speeds: deque[int] = deque(maxlen=120)  # card read speed, twice a second
+        self._last_sample = 0.0
 
     # ----- progress -------------------------------------------------------
     def cancel(self) -> None:
@@ -109,22 +123,40 @@ class Job:
         if self.state == "queued":
             self.state, self.message, self.finished = "cancelled", "Stopped before it started", time.time()
 
-    def _progress(self, kind: str, n: int, index: int | None = None) -> None:
-        if kind == "write":
-            return  # writes happen while the card is read; the read already counts
+    def _progress(self, kind: str, n: int, dest: str | None = None) -> None:
+        info = self._dest_info(dest) if dest else None
+        if kind == "write":  # happens while the card is read, so it adds no extra work
+            if info:
+                info["written"] += n
+            return
         if kind == "read":
             self.bytes_done += n
             self._read_rate.add(n)
+        elif info:
+            info["verified"] += n
         self.work_done += n
         self._work_rate.add(n)
+        self._sample_speed()
+
+    def _sample_speed(self) -> None:
+        now = time.monotonic()
+        if self.state == "copying" and now - self._last_sample >= 0.5:
+            self._last_sample = now
+            self._speeds.append(round(self._read_rate.rate()))
+
+    def _dest_info(self, name: str) -> dict:
+        return next(x for x in self.dests if x["name"] == name)
 
     def snapshot(self) -> dict:
         if self.state in ("done", "partial") or (self.work_total == 0 and self.state not in ACTIVE):
             percent = 100.0 if self.state in ("done", "partial") else 0.0
         else:
             percent = 100.0 * self.work_done / self.work_total if self.work_total else 0.0
+        self._sample_speed()
         rate = self._work_rate.rate()
         eta = (self.work_total - self.work_done) / rate if rate > 0 and self.state == "copying" else None
+        end = self.finished or time.time()
+        copy_time = end - self.copy_started if self.copy_started else 0
         return {
             "id": self.id, "card_id": self.card.id, "card_label": self.card.label, "shoot": self.shoot,
             "state": self.state, "message": self.message,
@@ -134,10 +166,14 @@ class Job:
             "scan_done": self.scan_done, "scan_total": self.scan_total,
             "percent": round(min(percent, 100.0), 1),
             "speed": self._read_rate.rate() if self.state == "copying" else 0,
+            "speed_history": list(self._speeds),
+            "avg_speed": self.bytes_done / copy_time if copy_time > 0.5 else None,
             "eta": eta, "current": self.current,
             "started": self.started, "finished": self.finished,
+            "elapsed": end - self.started if self.started else None,
             "errors": self.errors[-5:], "error_count": len(self.errors),
-            "status": self.status, "dests": self.dests, "cameras": self.cameras,
+            "status": self.status, "stats": self.stats,
+            "dests": [dict(d) for d in self.dests], "cameras": self.cameras,
             "open_path": self.open_path,
         }
 
@@ -182,13 +218,15 @@ class Job:
         if not scan.files:
             raise JobError("There are no photos or videos on this card.")
         self.cameras = scan.cameras
+        self.stats = media_stats(scan.files)
 
         # Which backup drives can we use right now?
         avail: list[Destination] = []
         for d in cfg.destinations:
             problem = destination_problem(d.path, self.card.root)
-            self.dests.append({"name": d.name, "path": str(d.path), "ok": problem is None,
-                               "error": problem, "copied": 0, "failed": 0})
+            self.dests.append({"name": d.name, "path": str(d.path), "drive": drive_of(d.path),
+                               "ok": problem is None, "error": problem, "copied": 0, "failed": 0,
+                               "total": 0, "written": 0, "verified": 0})
             if problem is None:
                 avail.append(d)
         if not avail:
@@ -233,6 +271,10 @@ class Job:
         self.files_already = len(items) - len(work)
         self.bytes_total = sum(item.src.size for item, _ in work)
         self.work_total = sum(item.src.size * (1 + len(lacking)) for item, lacking in work)
+        for item, lacking in work:
+            for d in lacking:
+                self._dest_info(d.name)["total"] += item.src.size
+        self.copy_started = time.time()
         self.state, self.message = "copying", "Copying and checking"
         on_update(self)
 
@@ -256,8 +298,13 @@ class Job:
             self.current = item.src.rel
             on_update(self)
             finals = [d.path / item.rel for d in lacking]
+            names = [d.name for d in lacking]
+
+            def progress(kind: str, n: int, i: int | None = None, names=names) -> None:
+                self._progress(kind, n, names[i] if i is not None else None)
+
             try:
-                result = copier.copy_verified(item.src.path, finals, self._progress, self._cancel.is_set, limit)
+                result = copier.copy_verified(item.src.path, finals, progress, self._cancel.is_set, limit)
             except copier.Cancelled:
                 raise
             except OSError as e:
@@ -270,7 +317,7 @@ class Job:
 
             good = []
             for d, r in zip(lacking, result.dests):
-                info = next(x for x in self.dests if x["name"] == d.name)
+                info = self._dest_info(d.name)
                 if r.ok:
                     good.append((d.name, r.final))
                     info["copied"] += 1

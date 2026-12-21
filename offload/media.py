@@ -63,6 +63,24 @@ class CardScan:
         return [name for name, _ in counts.most_common()]
 
 
+def stats(files: list[MediaFile]) -> dict:
+    """What's on a card, the way a photographer counts it: a JPG + RAW pair is one photo."""
+    def count(kind: str) -> list[MediaFile]:
+        return [f for f in files if f.kind == kind and not f.is_sidecar]
+
+    def size(kind: str) -> int:
+        return sum(f.size for f in files if f.kind == kind)
+
+    photos = count("photos")
+    return {
+        "photos": len({pair_key(f) for f in photos}), "photo_files": len(photos),
+        "raw": sum(1 for f in photos if f.is_raw), "photo_bytes": size("photos"),
+        "videos": len(count("videos")), "video_bytes": size("videos"),
+        "audio": len(count("audio")), "audio_bytes": size("audio"),
+        "files": len(files), "bytes": sum(f.size for f in files),
+    }
+
+
 def classify(ext: str) -> tuple[str, bool]:
     if ext in RAW:
         return "photos", True
