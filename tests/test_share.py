@@ -70,7 +70,9 @@ class ShareTests(Temp):
         return sorted(p.name for p in (self.drive.root / s["folder_id"]).iterdir())
 
     def test_shoot_folder_and_name(self):
-        self.assertEqual(shoot_folder(r"D:\2026\2026-12-21_Beach\Photos", ["Photos", "Videos"]).name, "2026-12-21_Beach")
+        photos = str(Path("2026") / "2026-12-21_Beach" / "Photos")  # this computer's kind of path
+        self.assertEqual(shoot_folder(photos, ["Photos", "Videos"]).name, "2026-12-21_Beach")
+        self.assertEqual(shoot_folder(str(Path("2026") / "2026-12-21_Beach"), ["Photos"]).name, "2026-12-21_Beach")
         self.assertEqual(default_name(Path("2026-12-21_Beach day")), "2026-12-21 Beach day")
 
     def test_preview_counts_what_can_be_shared(self):
