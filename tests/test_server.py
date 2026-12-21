@@ -2,12 +2,11 @@ import http.client
 import json
 import threading
 import unittest
-from http.server import ThreadingHTTPServer
 
 from offload import thumbs
 from offload.app import App
 from offload.config import Config
-from offload.server import Handler
+from offload.server import Handler, Server
 from tests.test_copy_and_jobs import Temp
 
 
@@ -15,7 +14,7 @@ class ServerTests(Temp):
     def setUp(self):
         super().setUp()
         self.app = App(Config(path=self.tmp / "offload.toml"))
-        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), type("H", (Handler,), {"app": self.app}))
+        self.srv = Server(("127.0.0.1", 0), type("H", (Handler,), {"app": self.app}))
         self.port = self.srv.server_port
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
 

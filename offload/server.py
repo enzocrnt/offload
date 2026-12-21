@@ -198,12 +198,22 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"ok": True})
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address) -> None:
+        # A browser that leaves the page mid-reply isn't a problem worth a traceback.
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def serve(app: App, port: int = 8765, open_browser: bool = True) -> None:
     handler = type("BoundHandler", (Handler,), {"app": app})
     server = None
     for p in range(port, port + 10):
         try:
-            server = ThreadingHTTPServer(("127.0.0.1", p), handler)
+            server = Server(("127.0.0.1", p), handler)
             port = p
             break
         except OSError:
