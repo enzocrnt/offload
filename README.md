@@ -38,7 +38,7 @@ On macOS and Linux, type `python3` instead of `python`, here and below. On Windo
 
 Prefer not to install anything? Download the ZIP from the green **Code** button, unzip it, open a terminal in that folder and use the same commands.
 
-offload runs entirely on your computer. Nothing is uploaded, and the dashboard only listens on `127.0.0.1`, so other devices and websites can't reach it.
+offload runs entirely on your computer. Your photos only leave it when you share a shoot to Google Drive, and the dashboard only listens on `127.0.0.1`, so other devices and websites can't reach it.
 
 ## Try it in 30 seconds (no card reader needed)
 
@@ -69,6 +69,7 @@ You can also save your drives from the terminal: `python -m offload init --dest 
 - **Name the shoot** before or after copying. Renaming moves the folders on every drive.
 - **Eject the card** when it's safe, **View files** in your file manager, and a list of recent offloads and everything that happened.
 - **Know when it's done** without watching: progress in the browser tab, a chime and confetti, desktop alerts, and phone alerts.
+- **Share to Google Drive** after a backup: see [Google Drive](#google-drive).
 - **Settings:** add, rename, turn off or remove backup drives with a folder browser, choose how many checked copies make a card safe, and choose whether to start and eject cards on their own.
 
 ## How it keeps your photos safe
@@ -79,6 +80,33 @@ You can also save your drives from the terminal: `python -m offload init --dest 
 - **Never overwrites.** If a different file with the same name is already there, the new one is saved next to it as `_2`.
 - **Stopping is safe.** Stop a copy or pull the card and nothing half-copied is left behind. Run it again and it picks up where it left off.
 - **Leaves a receipt.** Each drive gets a report in `.offload/reports/` listing every file, its checksum and where it went.
+
+## Google Drive
+
+When a shoot is backed up, click **Share to Google Drive** (under the photo, or next to it in Recent offloads, for older shoots too). Pick what to share:
+
+- **Smaller copies** (the default): 2048 px JPEGs that look the same on a phone, upload about 5 times faster, and leave out the location. The date and camera stay.
+- **Full size:** the JPGs exactly as the camera made them.
+- **Clips** and **RAW files**, if you want them.
+
+offload makes a folder in your Drive (inside `offload`, by default), uploads, checks each file against Google's checksum, and gives you a link anyone can open: **Copy link**, show a **QR code** for friends to scan, or get it on your phone with phone alerts on. The link works while it's still uploading; photos appear as they arrive.
+
+Uploads read from your backup drives, not the card, so you can eject the card straight away. A lost internet connection, a restart, or an unplugged backup drive only pauses the upload ("Plug in Backup SSD to keep uploading"). It carries on by itself, from the middle of the file it was on. **Pause** and **Stop** are there too. To upload after every backup without clicking, turn on **Upload after every backup** in Settings (it's off by default).
+
+offload asks Google for the `drive.file` permission only: it can see and change the folders it makes, never the rest of your Drive. Your sign-in is kept in `~/.offload/google.json`. **Disconnect** in Settings removes it.
+
+### Setting up the Google sign-in (once, about 5 minutes)
+
+To sign in to Google, offload needs a key from a free Google Cloud project:
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com/), sign in, and create a project (call it `offload`).
+2. Open **APIs & Services > Library**, search for **Google Drive API**, and click **Enable**.
+3. Open **Google Auth Platform** (the OAuth consent screen). Click **Get started**, name the app `offload`, pick your email, choose **External**, and finish.
+4. Under **Audience**, click **Publish app**. offload only uses a basic permission, so Google doesn't need to review it. (Or leave it in testing and add your Google account as a test user: then you'll need to sign in again every 7 days.)
+5. Under **Clients**, click **Create client**, choose **Desktop app**, and click **Create**.
+6. Copy the **Client ID** and **Client secret** into offload's **Settings > Google Drive**, click **Save changes**, then **Connect Google Drive**.
+
+For a desktop app, Google doesn't treat the client secret as secret, but keep your own key in your settings rather than sharing it around. You can also set `OFFLOAD_GOOGLE_CLIENT_ID` and `OFFLOAD_GOOGLE_CLIENT_SECRET` instead.
 
 ## How files are named
 
@@ -143,6 +171,7 @@ Plain Python with no required packages: a tiny EXIF reader, a multi-destination 
 - Logs and About pages
 - Preview gallery: a shareable web gallery of the shoot, ready when the copy finishes
 - Cloud copy (Cloudflare R2 / Backblaze B2) as a third destination
+- Sharing to other places: Dropbox, OneDrive, iCloud
 - A one-file app for people who don't have Python
 
 ## License

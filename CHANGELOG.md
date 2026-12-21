@@ -8,10 +8,16 @@ All notable changes to offload. Versions follow [semantic versioning](https://se
 - One backup folder is now the default: a card is safe to format once every file has one checked copy. Adding a second drive in Settings asks for two copies, and removing it goes back to one. The demo still copies to two drives.
 
 ### Added
+- **Share to Google Drive.** After a backup, one click uploads the shoot to a new Drive folder and gives you a link: copy it, show it as a QR code, or get it on your phone. Works for older shoots from Recent offloads too.
+- Smaller copies for sharing by default: 2048 px, about 5 times faster to upload, without the location. Full size, clips and RAW are options, and your choices are remembered.
+- Uploads survive a lost internet connection, a restart, or an unplugged backup drive: they wait, then carry on from the middle of the file. Every uploaded file is checked against Google's checksum. Pause and Stop are there too.
+- Optional upload after every backup (off by default), and a Google Drive section in Settings. offload only gets the `drive.file` permission, so it can't see the rest of your Drive.
+- Phone alerts can now open a link when tapped.
 - The first time offload runs, a pop-up asks where photos should go, suggesting a folder in Pictures. It doesn't come back once a folder is saved, and a card that was waiting starts copying right away.
 - The Save bar in Settings turns green and says "Settings saved." when saving works.
 
 ### Fixed
+- The README said how files are named and how phone alerts work twice, once out of date.
 - A card that missed one check (Windows still reading it, or a reader hiccup) was treated as pulled out and plugged in again, over and over. It now has to be missing for three checks in a row.
 - The same message showing several times in the corner now shows once with a count, like "card plugged in (×4)".
 
