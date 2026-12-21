@@ -43,6 +43,7 @@ class MediaFile:
     kind: str = ""  # photos | videos | audio
     is_raw: bool = False
     is_sidecar: bool = False
+    with_raw: bool = False  # a sidecar that belongs to a RAW file
     taken: datetime | None = None
     camera: str | None = None
     info: dict = field(default_factory=dict)
@@ -135,12 +136,14 @@ def scan_card(root: Path, read_meta: bool = True, on_progress: Callable[[int, in
                 skipped.append(rel)
 
     owners = {}
+    raw_keys = {pair_key(f) for f in files if f.is_raw}
     for f in files:
         owners.setdefault(pair_key(f), f)
     for s in sidecars:
         owner = owners.get(pair_key(s))
         if owner is not None:
             s.kind = owner.kind
+            s.with_raw = pair_key(s) in raw_keys
             files.append(s)
         elif s.ext == "xmp":  # edits made in camera: keep them even without a match
             s.kind = "photos"

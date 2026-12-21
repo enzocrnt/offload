@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 
+from .config import DEFAULT_KIND_FOLDERS, Config
 from .media import MediaFile
 
 _INVALID = re.compile(r'[<>:"\\|?*\x00-\x1f]')
@@ -26,12 +27,25 @@ class PlanItem:
 
 
 class Renderer:
-    def __init__(self, folder: str, file: str, day_starts_at: int = 4, shoot: str = "", card: str = ""):
+    def __init__(self, folder: str, file: str, day_starts_at: int = 4, shoot: str = "", card: str = "",
+                 kind_folders: dict[str, str] | None = None, separate_raw: bool = False):
         self.folder = folder
         self.file = file
         self.day_starts_at = day_starts_at
         self.shoot = shoot.strip()
         self.card = card
+        self.kind_folders = {**DEFAULT_KIND_FOLDERS, **(kind_folders or {})}
+        self.separate_raw = separate_raw
+
+    @classmethod
+    def from_config(cls, cfg: Config, shoot: str = "", card: str = "") -> "Renderer":
+        return cls(cfg.folder, cfg.file, cfg.day_starts_at, shoot, card, cfg.kind_folders, cfg.separate_raw)
+
+    def kind(self, f: MediaFile) -> str:
+        key = f.kind or "other"
+        if self.separate_raw and (f.is_raw or f.with_raw):
+            key = "raw"
+        return self.kind_folders.get(key, key.title())
 
     def values(self, f: MediaFile) -> dict:
         taken = f.taken or datetime.fromtimestamp(f.mtime)
@@ -40,7 +54,7 @@ class Renderer:
             "day": taken - timedelta(hours=self.day_starts_at),
             "shoot": self.shoot,
             "camera": f.camera or "",
-            "kind": f.kind or "other",
+            "kind": self.kind(f),
             "original": Path(f.rel).stem,
             "card": self.card,
             "ext": f.ext,

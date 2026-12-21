@@ -233,7 +233,7 @@ class Job:
             raise JobError("None of your backup drives are connected.")
 
         ledger = Ledger(self.card.id, self.card.label)
-        renderer = Renderer(cfg.folder, cfg.file, cfg.day_starts_at, self.shoot, self.card.label)
+        renderer = Renderer.from_config(cfg, self.shoot, self.card.label)
         try:
             items = plan(scan.files, renderer)
         except ValueError as e:

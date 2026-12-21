@@ -19,6 +19,20 @@ from .paths import home
 from .planner import Renderer
 
 
+def _kind_folders(data, current: dict[str, str]) -> dict[str, str]:
+    """Folder names for {kind}, checked so each one is a single, valid folder name."""
+    if not isinstance(data, dict):
+        return dict(current)
+    out = dict(current)
+    for key in config_mod.DEFAULT_KIND_FOLDERS:
+        if key in data:
+            name = str(data[key] or "").strip()
+            if re.search(r'[<>:"/\\|?*]', name):
+                raise ValueError(f"{name!r} can't be a folder name: leave out / \\ : * ? \" < > |")
+            out[key] = name
+    return out
+
+
 class App:
     def __init__(self, cfg: Config, demo_dir: Path | None = None):
         self.cfg = cfg
@@ -161,6 +175,7 @@ class App:
         return {
             "destinations": [{"name": d.name, "path": str(d.path)} for d in c.destinations],
             "folder": c.folder, "file": c.file, "day_starts_at": c.day_starts_at,
+            "kind_folders": dict(c.kind_folders), "separate_raw": c.separate_raw,
             "min_copies": c.min_copies, "separate_drives": c.separate_drives,
             "auto_start": c.auto_start, "ntfy_topic": c.ntfy_topic,
             "config_path": str(c.path) if c.path else None,
@@ -185,6 +200,8 @@ class App:
         new.folder = str(data.get("folder") or config_mod.DEFAULT_FOLDER)
         new.file = str(data.get("file") or config_mod.DEFAULT_FILE)
         new.day_starts_at = int(data.get("day_starts_at", new.day_starts_at))
+        new.kind_folders = _kind_folders(data.get("kind_folders"), new.kind_folders)
+        new.separate_raw = bool(data.get("separate_raw", new.separate_raw))
         new.min_copies = int(data.get("min_copies", new.min_copies))
         new.auto_start = bool(data.get("auto_start", new.auto_start))
         new.separate_drives = bool(data.get("separate_drives", new.separate_drives))
@@ -198,7 +215,7 @@ class App:
         sample = MediaFile(rel="DCIM/100CANON/IMG_0001.CR3", path=Path("IMG_0001.CR3"), size=0,
                            mtime=time.time(), ext="cr3", kind="photos", camera="EOS-R6")
         sample.taken = None
-        Renderer(new.folder, new.file, new.day_starts_at, "Graduation", "EOS_DIGITAL").relpath(sample)
+        Renderer.from_config(new, "Graduation", "EOS_DIGITAL").relpath(sample)
 
         config_mod.save(new)
         self.cfg = new
@@ -208,7 +225,9 @@ class App:
         sample = MediaFile(rel="DCIM/100CANON/IMG_0042.CR3", path=Path("IMG_0042.CR3"), size=0,
                            mtime=time.time(), ext="cr3", kind="photos", camera="EOS-R6")
         r = Renderer(str(data.get("folder") or ""), str(data.get("file") or ""),
-                     int(data.get("day_starts_at") or 0), str(data.get("shoot") or ""), "EOS_DIGITAL")
+                     int(data.get("day_starts_at") or 0), str(data.get("shoot") or ""), "EOS_DIGITAL",
+                     _kind_folders(data.get("kind_folders"), self.cfg.kind_folders),
+                     bool(data.get("separate_raw", self.cfg.separate_raw)))
         return str(r.relpath(sample))
 
     # ----- demo mode: a fake card you can "plug in" from the page ---------------------

@@ -62,7 +62,20 @@ class NamingTests(unittest.TestCase):
     def test_default_layout_without_shoot_name(self):
         r = Renderer(Config().folder, Config().file)
         self.assertEqual(str(r.relpath(mf("DCIM/100CANON/IMG_0001.CR3"))),
-                         "2026/2026-12-21/photos/20261221-143005_EOS-R6_IMG_0001.CR3")
+                         "2026/2026-12-21/Photos/20261221-143005_EOS-R6_IMG_0001.CR3")
+
+    def test_raw_files_can_get_their_own_folder(self):
+        r = Renderer("{kind}", "{original}", separate_raw=True, kind_folders={"raw": "RAW files"})
+        xmp = mf("DCIM/IMG_0001.XMP")
+        xmp.is_sidecar, xmp.with_raw = True, True
+        raw = mf("DCIM/IMG_0001.CR3")
+        raw.is_raw = True
+        self.assertEqual([str(r.relpath(f)) for f in (mf("DCIM/IMG_0001.JPG"), raw, xmp)],
+                         ["Photos/IMG_0001.JPG", "RAW files/IMG_0001.CR3", "RAW files/IMG_0001.XMP"])
+
+    def test_empty_kind_name_means_no_folder(self):
+        r = Renderer("{day:%Y}/{kind}", "{original}", kind_folders={"videos": ""})
+        self.assertEqual(str(r.relpath(mf("DCIM/MVI_0001.MP4", kind="videos"))), "2026/MVI_0001.MP4")
 
     def test_shoot_name_and_unsafe_characters(self):
         r = Renderer(Config().folder, Config().file, shoot='Grad: "Day" 1')
@@ -104,6 +117,14 @@ class ConfigTests(unittest.TestCase):
                              [("Photos", r"D:\Photos"), ("Kim's backup", r"E:\Back'up")])
             self.assertEqual((back.min_copies, back.auto_start, back.ntfy_topic), (3, False, "offload-test"))
             self.assertIn("[destinations]", dumps(back))
+
+    def test_folder_names_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Config(separate_raw=True)
+            cfg.kind_folders["videos"] = "Clips"
+            back = load(save(cfg, Path(tmp) / "offload.toml"))
+            self.assertTrue(back.separate_raw)
+            self.assertEqual(back.kind_folders, {"photos": "Photos", "raw": "RAW", "videos": "Clips", "audio": "Audio"})
 
 
 if __name__ == "__main__":

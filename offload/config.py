@@ -10,6 +10,8 @@ from .paths import home
 
 DEFAULT_FOLDER = "{day:%Y}/{day:%Y-%m-%d}_{shoot}/{kind}"
 DEFAULT_FILE = "{date:%Y%m%d-%H%M%S}_{camera}_{original}"
+# What {kind} becomes. An empty name means "no folder for this kind".
+DEFAULT_KIND_FOLDERS = {"photos": "Photos", "raw": "RAW", "videos": "Videos", "audio": "Audio"}
 
 
 @dataclass
@@ -24,6 +26,9 @@ class Config:
     folder: str = DEFAULT_FOLDER
     file: str = DEFAULT_FILE
     day_starts_at: int = 4
+    kind_folders: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_KIND_FOLDERS))
+    # Put RAW files (and their sidecars) in their own {kind} folder instead of with the JPGs.
+    separate_raw: bool = False
     min_copies: int = 2
     # Two folders on the same physical drive only count as one copy.
     separate_drives: bool = True
@@ -72,6 +77,9 @@ def load(path: Path) -> Config:
     cfg.folder = str(naming.get("folder", cfg.folder))
     cfg.file = str(naming.get("file", cfg.file))
     cfg.day_starts_at = int(naming.get("day_starts_at", cfg.day_starts_at))
+    cfg.separate_raw = bool(naming.get("separate_raw", cfg.separate_raw))
+    kinds = naming.get("kind_folders", {})
+    cfg.kind_folders.update({k: str(v) for k, v in kinds.items() if k in DEFAULT_KIND_FOLDERS})
 
     safety = data.get("safety", {})
     cfg.min_copies = int(safety.get("min_copies", cfg.min_copies))
@@ -110,11 +118,17 @@ def dumps(cfg: Config) -> str:
         *[f"{_key(d.name)} = {_str(str(d.path))}" for d in cfg.destinations],
         "",
         "[naming]",
-        "# {date} capture time, {day} shoot day, {shoot}, {camera}, {kind}, {original}, {card}",
+        "# {date} capture time, {day} shoot day, {shoot}, {camera}, {kind}, {original}, {seq}, {card}",
         f"folder = {_str(cfg.folder)}",
         f"file = {_str(cfg.file)}",
         "# Photos taken before this hour count as the day before, so late events stay together.",
         f"day_starts_at = {cfg.day_starts_at}",
+        "# Give RAW files their own folder next to the JPGs.",
+        f"separate_raw = {'true' if cfg.separate_raw else 'false'}",
+        "",
+        "# What {kind} turns into. Leave a name empty to skip that folder.",
+        "[naming.kind_folders]",
+        *[f"{k} = {_str(v)}" for k, v in cfg.kind_folders.items()],
         "",
         "[safety]",
         "# Checked copies needed before a card is safe to format.",

@@ -42,7 +42,7 @@ Leave the dashboard open. When a card with a `DCIM` folder is plugged in, offloa
 By default:
 
 ```
-D:\Photos\2026\2026-12-21_Graduation\photos\20261221-143005_EOS-R6_IMG_0001.CR3
+D:\Photos\2026\2026-12-21_Graduation\Photos\20261221-143005_EOS-R6_IMG_0001.CR3
           year  day + shoot name     kind   capture time + camera + original name
 ```
 
