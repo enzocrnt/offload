@@ -47,6 +47,13 @@ class AppTests(Temp):
         self.assertEqual((offloads[0]["id"], offloads[0]["state"], offloads[0]["safe"]), (job.id, "done", True))
         self.assertEqual(App(self.cfg).history.newest(1)[0]["id"], job.id, "history should survive a restart")
 
+    def test_next_shoot_name_is_used_when_a_card_starts_on_its_own(self):
+        self.app.set_next_shoot("  Graduation ")
+        self.assertTrue(self.app.folder_preview("Graduation").endswith("_Graduation"))
+        job = self.plug_in_and_wait()
+        self.assertEqual(job.shoot, "Graduation")
+        self.assertIn("_Graduation", job.open_path)
+
     def test_card_that_is_already_safe_is_not_copied_again(self):
         self.plug_in_and_wait()
         self.app._on_remove(self.card)

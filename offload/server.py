@@ -109,6 +109,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": job is not None, "job": job.snapshot() if job else None})
             elif route == "/api/cancel":
                 self._json({"ok": app.cancel_job(str(body.get("job_id")))})
+            elif route == "/api/next-shoot":
+                app.set_next_shoot(str(body.get("shoot") or ""))
+                self._json({"ok": True, "next_shoot": app.next_shoot, "next_folder": app.folder_preview(app.next_shoot)})
             elif route == "/api/rename":
                 self._json({"ok": True, **app.rename_shoot(str(body.get("job_id")), str(body.get("shoot") or ""))})
             elif route == "/api/eject":

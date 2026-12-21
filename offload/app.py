@@ -63,6 +63,7 @@ class App:
             exclude=lambda: [d.path for d in self.cfg.destinations],
         )
         self.worker = threading.Thread(target=self._work, daemon=True, name="offload-worker")
+        self.next_shoot = ""  # a shoot name for the next card that starts on its own
         self.files_lock = threading.Lock()  # held while copying or renaming: never both at once
         self.history = JsonLog(home() / "history.jsonl", keep=500)  # finished offloads
         self.activity = JsonLog(home() / "activity.jsonl", keep=300)  # the live feed
@@ -96,7 +97,7 @@ class App:
         cfg = self.cfg
         if status and not status["safe"] and not status["empty"] and cfg.auto_start \
                 and any(d.enabled for d in cfg.destinations):
-            self.start_job(card_id)
+            self.start_job(card_id, self.next_shoot)
 
     def _on_remove(self, card: Card) -> None:
         with self.lock:
@@ -214,6 +215,23 @@ class App:
             self.log(f"{card.label} ejected. Some files on it aren't backed up yet.", "warn", card)
         return None
 
+    def set_next_shoot(self, shoot: str) -> None:
+        shoot = str(shoot or "").strip()
+        if len(shoot) > 60:
+            raise ValueError("Keep the shoot name under 60 characters.")
+        self.next_shoot = shoot
+
+    def folder_preview(self, shoot: str) -> str:
+        """Where a shoot taken now would go, without the per-kind folder: 2026/2026-12-21_Graduation."""
+        sample = MediaFile(rel="DCIM/100CANON/IMG_0001.JPG", path=Path("IMG_0001.JPG"), size=0,
+                           mtime=time.time(), ext="jpg", kind="photos", camera="EOS-R6")
+        r = Renderer.from_config(self.cfg, shoot)
+        r.kind_folders = {k: "" for k in r.kind_folders}
+        try:
+            return str(r.relpath(sample).parent)
+        except ValueError:
+            return ""
+
     def rename_shoot(self, job_id: str, shoot: str) -> dict:
         """Give a finished offload a (new) shoot name, moving its folders on every drive."""
         shoot = str(shoot or "").strip()
@@ -326,6 +344,8 @@ class App:
             "destinations": self._destinations(),
             "settings": self.settings(),
             "activity": self.activity.newest(40),
+            "next_shoot": self.next_shoot,
+            "next_folder": self.folder_preview(self.next_shoot),
             "demo": self._demo_state(),
             "time": now,
         }
