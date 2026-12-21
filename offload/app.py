@@ -62,7 +62,8 @@ class App:
     def _arrived(self, card_id: str) -> None:
         status = self.check(card_id)
         cfg = self.cfg
-        if status and not status["safe"] and not status["empty"] and cfg.auto_start and cfg.destinations:
+        if status and not status["safe"] and not status["empty"] and cfg.auto_start \
+                and any(d.enabled for d in cfg.destinations):
             self.start_job(card_id)
 
     def _on_remove(self, card: Card) -> None:
@@ -131,7 +132,7 @@ class App:
     def _destinations(self) -> list[dict]:
         out, devices = [], {}
         for d in self.cfg.destinations:
-            info = {"name": d.name, "path": str(d.path), "connected": False,
+            info = {"name": d.name, "path": str(d.path), "enabled": d.enabled, "connected": False,
                     "free": None, "total": None, "warning": None}
             anchor = Path(d.path.anchor) if d.path.anchor else d.path
             try:
@@ -140,9 +141,10 @@ class App:
                     usage = shutil.disk_usage(probe)
                     info.update(connected=True, free=usage.free, total=usage.total)
                     dev = probe.stat().st_dev
-                    if self.cfg.separate_drives and dev in devices:
+                    if d.enabled and self.cfg.separate_drives and dev in devices:
                         info["warning"] = f"Same drive as {devices[dev]}: only counts as one copy"
-                    devices.setdefault(dev, d.name)
+                    if d.enabled:
+                        devices.setdefault(dev, d.name)
             except OSError:
                 pass
             out.append(info)
@@ -173,7 +175,7 @@ class App:
     def settings(self) -> dict:
         c = self.cfg
         return {
-            "destinations": [{"name": d.name, "path": str(d.path)} for d in c.destinations],
+            "destinations": [{"name": d.name, "path": str(d.path), "enabled": d.enabled} for d in c.destinations],
             "folder": c.folder, "file": c.file, "day_starts_at": c.day_starts_at,
             "kind_folders": dict(c.kind_folders), "separate_raw": c.separate_raw,
             "min_copies": c.min_copies, "separate_drives": c.separate_drives,
@@ -193,7 +195,7 @@ class App:
             names.add(name.lower())
             if not Path(path).is_absolute():
                 raise ValueError(f"Use a full path for {name}, like D:\\Photos")
-            dests.append(Destination(name, Path(path)))
+            dests.append(Destination(name, Path(path), bool(d.get("enabled", True))))
 
         new = Config(**{**self.cfg.__dict__})
         new.destinations = dests

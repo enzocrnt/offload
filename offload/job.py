@@ -203,6 +203,9 @@ class Job:
         cfg = self.cfg
         if not cfg.destinations:
             raise JobError("No backup drives are set yet. Add them in Settings.")
+        enabled = [d for d in cfg.destinations if d.enabled]
+        if not enabled:
+            raise JobError("All backup drives are turned off. Turn one on in Settings.")
 
         self.state, self.message = "scanning", "Reading the card"
         on_update(self)
@@ -222,7 +225,7 @@ class Job:
 
         # Which backup drives can we use right now?
         avail: list[Destination] = []
-        for d in cfg.destinations:
+        for d in enabled:
             problem = destination_problem(d.path, self.card.root)
             self.dests.append({"name": d.name, "path": str(d.path), "drive": drive_of(d.path),
                                "ok": problem is None, "error": problem, "copied": 0, "failed": 0,
@@ -359,8 +362,8 @@ class Job:
         offline = [d["name"] for d in self.dests if not d["ok"]]
         if offline:
             reason = " " + ", ".join(offline) + (" isn't" if len(offline) == 1 else " aren't") + " available."
-        elif len(self.cfg.destinations) < self.cfg.min_copies:
-            reason = f" Add another backup drive in Settings ({self.cfg.min_copies} copies are needed)."
+        elif len(self.dests) < self.cfg.min_copies:
+            reason = f" Add or turn on another backup drive in Settings ({self.cfg.min_copies} copies are needed)."
         elif self.cfg.separate_drives and len(self.dests) > 1:
             reason = " Check that your backup folders are on different drives."
         self.message = f"Not safe to format yet: {missing} of {total} files need another checked copy.{reason}"

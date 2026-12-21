@@ -178,6 +178,17 @@ class JobTests(Temp):
         rest = Job(self.card, self.cfg).run()
         self.assertEqual((rest.state, rest.files_total, rest.files_already), ("done", 4, 3))
 
+    def test_drives_that_are_off_get_nothing(self):
+        cfg = Config(destinations=[Destination("Photos", self.tmp / "A"),
+                                   Destination("Backup", self.tmp / "B", enabled=False)],
+                     separate_drives=False, min_copies=1)
+        job = Job(self.card, cfg).run()
+        self.assertEqual(job.state, "done", job.message)
+        self.assertEqual([d["name"] for d in job.dests], ["Photos"])
+        self.assertFalse((self.tmp / "B").exists())
+        cfg.destinations[0].enabled = False
+        self.assertEqual(Job(self.card, cfg).run().state, "failed")
+
     def test_no_destinations(self):
         job = Job(self.card, Config()).run()
         self.assertEqual(job.state, "failed")

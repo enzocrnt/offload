@@ -1,7 +1,6 @@
 """Settings: where copies go, how files are named, and when a card counts as safe."""
 from __future__ import annotations
 
-import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -18,6 +17,7 @@ DEFAULT_KIND_FOLDERS = {"photos": "Photos", "raw": "RAW", "videos": "Videos", "a
 class Destination:
     name: str
     path: Path
+    enabled: bool = True  # off: kept in settings, but nothing is copied there
 
 
 @dataclass
@@ -69,7 +69,8 @@ def load(path: Path) -> Config:
         cfg.destinations = [Destination(str(k), _resolve(base, str(v))) for k, v in dests.items()]
     else:
         cfg.destinations = [
-            Destination(str(d.get("name") or f"Drive {i + 1}"), _resolve(base, str(d["path"])))
+            Destination(str(d.get("name") or f"Drive {i + 1}"), _resolve(base, str(d["path"])),
+                        bool(d.get("enabled", True)))
             for i, d in enumerate(dests)
         ]
 
@@ -105,18 +106,18 @@ def _str(s: str) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
 
 
-def _key(s: str) -> str:
-    return s if re.fullmatch(r"[A-Za-z0-9_-]+", s) else _str(s)
-
-
 def dumps(cfg: Config) -> str:
     out = [
         "# offload settings. Edit this file or use Settings in the dashboard.",
         "",
         "# Every file is copied to each of these folders, then checked against the card.",
-        "[destinations]",
-        *[f"{_key(d.name)} = {_str(str(d.path))}" for d in cfg.destinations],
-        "",
+        *[line for d in cfg.destinations for line in (
+            "[[destinations]]",
+            f"name = {_str(d.name)}",
+            f"path = {_str(str(d.path))}",
+            f"enabled = {'true' if d.enabled else 'false'}",
+            "",
+        )],
         "[naming]",
         "# {date} capture time, {day} shoot day, {shoot}, {camera}, {kind}, {original}, {seq}, {card}",
         f"folder = {_str(cfg.folder)}",
