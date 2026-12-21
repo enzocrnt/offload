@@ -109,7 +109,9 @@ class Job:
         if self.state == "queued":
             self.state, self.message, self.finished = "cancelled", "Stopped before it started", time.time()
 
-    def _progress(self, kind: str, n: int) -> None:
+    def _progress(self, kind: str, n: int, index: int | None = None) -> None:
+        if kind == "write":
+            return  # writes happen while the card is read; the read already counts
         if kind == "read":
             self.bytes_done += n
             self._read_rate.add(n)

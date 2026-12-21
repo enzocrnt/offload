@@ -43,6 +43,15 @@ class CopyTests(Temp):
         self.assertEqual(res.hash, hashing.file_hash(src))
         self.assertEqual(list(self.tmp.rglob("*" + copier.PART)), [])
 
+    def test_progress_is_reported_per_destination(self):
+        src = self.src()
+        seen: dict = {}
+        copier.copy_verified(src, [self.tmp / "a" / "IMG.JPG", self.tmp / "b" / "IMG.JPG"],
+                             on_progress=lambda kind, n, i: seen.__setitem__((kind, i), seen.get((kind, i), 0) + n))
+        size = src.stat().st_size
+        self.assertEqual(seen, {("read", None): size, ("write", 0): size, ("write", 1): size,
+                                ("verify", 0): size, ("verify", 1): size})
+
     def test_identical_file_already_there(self):
         src = self.src()
         final = self.tmp / "a" / "IMG.JPG"

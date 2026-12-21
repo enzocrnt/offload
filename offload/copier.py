@@ -17,7 +17,9 @@ from . import hashing
 
 PART = ".offload-part"
 
-Progress = Callable[[str, int], None]  # ("read" | "verify", bytes)
+# (kind, bytes, destination index): "read" from the card (index None),
+# "write" to one destination, "verify" reading one copy back.
+Progress = Callable[[str, int, "int | None"], None]
 
 
 class Cancelled(Exception):
@@ -105,6 +107,8 @@ def copy_verified(
                 if not block:
                     break
                 h.update(block)
+                if on_progress:
+                    on_progress("read", len(block), None)
                 for i, _, fh in handles:
                     r = results[i]
                     if r.error:
@@ -113,9 +117,10 @@ def copy_verified(
                         fh.write(block)
                     except OSError as e:
                         r.status, r.error = "failed", _why(e)
+                        continue
+                    if on_progress:
+                        on_progress("write", len(block), i)
                 done += len(block)
-                if on_progress:
-                    on_progress("read", len(block))
                 if max_bytes_per_s:
                     wait = done / max_bytes_per_s - (time.monotonic() - t0)
                     if wait > 0:
@@ -148,7 +153,8 @@ def copy_verified(
         try:
             if i in existing:  # same size, different photo: keep both
                 r.final = unique_path(r.final)
-            if hashing.file_hash(part, on_bytes=(lambda n: on_progress("verify", n)) if on_progress else None) != digest:
+            report = (lambda n, i=i: on_progress("verify", n, i)) if on_progress else None
+            if hashing.file_hash(part, on_bytes=report) != digest:
                 _remove(part)
                 r.status, r.error = "failed", "The copy didn't match the card (checksum mismatch)"
                 continue
