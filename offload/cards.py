@@ -210,14 +210,16 @@ def _posix_cards(exclude: set[str]) -> list[Card]:
     return cards
 
 
-def list_cards(extra: Iterable[Path] = (), exclude: Iterable[Path] = ()) -> list[Card]:
-    """Cards plugged in right now, plus any extra folders being treated like cards."""
+def list_cards(extra: Iterable[Path] = (), exclude: Iterable[Path] = (), real: bool = True) -> list[Card]:
+    """Cards plugged in right now (unless `real` is off), plus extra folders treated like cards."""
     skip = set()
     for p in exclude:
         anchor = Path(p).anchor.upper()
         if anchor and anchor != "/":
             skip.add(anchor)
-    cards = _windows_cards(skip) if os.name == "nt" else _posix_cards(skip)
+    cards = []
+    if real:
+        cards = _windows_cards(skip) if os.name == "nt" else _posix_cards(skip)
     for p in extra:
         if Path(p).is_dir():
             cards.append(_simulated(Path(p)))
@@ -252,11 +254,13 @@ class CardWatcher(threading.Thread):
         extra: Callable[[], Iterable[Path]] = lambda: (),
         exclude: Callable[[], Iterable[Path]] = lambda: (),
         interval: float = 1.0,
+        real: bool = True,
     ):
         super().__init__(daemon=True, name="card-watcher")
         self.on_insert, self.on_remove = on_insert, on_remove
         self.extra, self.exclude = extra, exclude
         self.interval = interval
+        self.real = real
         self._stop_event = threading.Event()
 
     def stop(self) -> None:
@@ -266,7 +270,7 @@ class CardWatcher(threading.Thread):
         known: dict[str, Card] = {}
         while not self._stop_event.is_set():
             try:
-                current = {c.id: c for c in list_cards(list(self.extra()), list(self.exclude()))}
+                current = {c.id: c for c in list_cards(list(self.extra()), list(self.exclude()), self.real)}
             except Exception as e:  # keep watching even if one poll goes wrong
                 print(f"[offload] card check failed: {e}", file=sys.stderr)
                 current = known

@@ -61,6 +61,9 @@ class App:
             self._on_insert, self._on_remove,
             extra=lambda: list(self.cfg.extra_paths),
             exclude=lambda: [d.path for d in self.cfg.destinations],
+            # The demo's "drives" are folders on one disk that Reset deletes: never let a
+            # real card be called safe to format because of them.
+            real=demo_dir is None,
         )
         self.worker = threading.Thread(target=self._work, daemon=True, name="offload-worker")
         self.next_shoot = ""  # a shoot name for the next card that starts on its own

@@ -190,6 +190,11 @@ class JobTests(Temp):
         cfg.destinations[0].enabled = False
         self.assertEqual(Job(self.card, cfg).run().state, "failed")
 
+    def test_real_cards_can_be_left_out(self):
+        from offload.cards import list_cards
+        found = list_cards([self.card_dir], real=False)
+        self.assertEqual([c.root for c in found], [self.card_dir])
+
     def test_no_destinations(self):
         job = Job(self.card, Config()).run()
         self.assertEqual(job.state, "failed")
