@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import notify
+from . import notify, thumbs
 from .app import App
 
 WEB = Path(__file__).parent / "web"
@@ -57,6 +57,19 @@ class Handler(BaseHTTPRequestHandler):
             ctype += "; charset=utf-8"
         self._send(200, path.read_bytes(), ctype)
 
+    def _thumb(self, tid: str) -> None:
+        try:
+            body = thumbs.path_for(tid).read_bytes()
+        except OSError:
+            self._send(404, b"Not found", "text/plain")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "max-age=31536000, immutable")  # a preview never changes
+        self.end_headers()
+        self.wfile.write(body)
+
     def _same_origin(self) -> bool:
         origin = self.headers.get("Origin")
         return origin is None or urlparse(origin).hostname in ("127.0.0.1", "localhost")
@@ -66,6 +79,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/state":
             self._json(self.app.snapshot())
+        elif re.fullmatch(r"/api/thumb/[0-9a-f]{16}\.jpg", path):
+            self._thumb(path.rsplit("/", 1)[-1][:-4])
         elif path in ("/", "/index.html"):
             self._file("index.html")
         elif path.startswith("/static/"):

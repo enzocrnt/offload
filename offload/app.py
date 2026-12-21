@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from . import config as config_mod
-from . import fakecard
+from . import fakecard, thumbs
 from .cards import Card, CardWatcher
 from .config import Config, Destination
 from .job import ACTIVE, Job
@@ -86,6 +86,11 @@ class App:
             status = card_status(card.root, Ledger(card.id, card.label), self.cfg.min_copies, self.cfg.separate_drives)
         except OSError:
             status = None
+        cover = (status or {}).get("cover")
+        if cover:
+            tid = thumbs.thumb_id(card.id, cover["rel"], cover["size"], cover["mtime"])
+            thumbs.request(tid, card.root / cover["rel"], cover["ext"], "photos")
+            entry["cover"] = tid
         with self.lock:
             entry["status"], entry["checking"] = status, False
         return status
@@ -99,7 +104,7 @@ class App:
             for job in self.jobs:
                 if job.card.id == card_id and job.state in ACTIVE:
                     return job
-            job = Job(entry["card"], self.cfg, shoot)
+            job = Job(entry["card"], self.cfg, shoot, previews=True)
             self.jobs.insert(0, job)
             del self.jobs[25:]
         self.queue.put(job)
@@ -160,8 +165,10 @@ class App:
             cards = []
             for cid, e in sorted(self.cards.items(), key=lambda kv: -kv[1]["inserted"]):
                 latest = next((j for j in jobs if j["card_id"] == cid), None)
+                cover = e.get("cover")
                 cards.append({**e["card"].as_dict(), "present": e["present"], "checking": e["checking"],
-                              "status": e["status"], "job": latest})
+                              "status": e["status"], "job": latest,
+                              "cover": cover if thumbs.has(cover) else None})
         return {
             "cards": cards,
             "jobs": jobs[:12],

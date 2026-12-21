@@ -15,6 +15,7 @@ from pathlib import Path
 from . import hashing
 from .config import Destination
 from .media import MediaFile, scan_card
+from .media import stats as media_stats
 from .paths import home
 
 
@@ -91,6 +92,9 @@ def card_status(root: Path, ledger: Ledger, min_copies: int, separate_drives: bo
     scan = scan_card(root, read_meta=False)
     missing = [f for f in scan.files if ledger.copy_count(f, separate_drives) < min_copies]
     total = len(scan.files)
+    photos = [f for f in scan.files if f.kind == "photos" and not f.is_sidecar]
+    cover = max((f for f in photos if not f.is_raw), key=lambda f: f.mtime, default=None) \
+        or max(photos, key=lambda f: f.mtime, default=None)
     return {
         "safe": total > 0 and not missing,
         "empty": total == 0,
@@ -104,4 +108,7 @@ def card_status(root: Path, ledger: Ledger, min_copies: int, separate_drives: bo
         "skipped": scan.skipped[:20],
         "min_copies": min_copies,
         "checked_at": time.time(),
+        "stats": media_stats(scan.files),
+        # The newest photo, for the dashboard's preview of the card.
+        "cover": {"rel": cover.rel, "size": cover.size, "mtime": cover.mtime, "ext": cover.ext} if cover else None,
     }

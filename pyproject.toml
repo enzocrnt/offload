@@ -11,6 +11,8 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
+# Sharp previews of photos while they copy, and real images in the demo.
+previews = ["Pillow>=10"]
 demo = ["Pillow>=10"]
 
 [project.scripts]

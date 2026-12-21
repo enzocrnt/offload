@@ -12,11 +12,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from . import copier, hashing, notify
+from . import copier, hashing, notify, thumbs
 from .cards import Card
 from .config import Config, Destination
 from .ledger import Ledger, card_status
-from .media import scan_card
+from .media import MediaFile, pair_key, scan_card
 from .media import stats as media_stats
 from .planner import Renderer, plan
 
@@ -91,8 +91,16 @@ def destination_problem(dest: Path, card_root: Path) -> str | None:
     return None
 
 
+def shot_info(f: MediaFile) -> dict:
+    """What a photographer wants under a preview: camera, lens and exposure."""
+    info = {k: v for k, v in f.info.items() if k in ("lens", "focal_mm", "f_number", "exposure_s", "iso", "duration_s")}
+    info["camera"] = f.camera
+    info["taken"] = f.taken.isoformat(timespec="seconds") if f.taken else None
+    return info
+
+
 class Job:
-    def __init__(self, card: Card, cfg: Config, shoot: str = ""):
+    def __init__(self, card: Card, cfg: Config, shoot: str = "", previews: bool = False):
         self.id = datetime.now().strftime("%Y%m%d-%H%M%S-") + card.id[-4:]
         self.card, self.cfg, self.shoot = card, cfg, shoot
         self.state = "queued"
@@ -116,6 +124,9 @@ class Job:
         self._work_rate = RateMeter()
         self._speeds: deque[int] = deque(maxlen=120)  # card read speed, twice a second
         self._last_sample = 0.0
+        self.previews = previews
+        self.recent: deque[dict] = deque(maxlen=12)  # the last shots copied, newest last
+        self._has_jpeg: set[str] = set()
 
     # ----- progress -------------------------------------------------------
     def cancel(self) -> None:
@@ -175,6 +186,7 @@ class Job:
             "status": self.status, "stats": self.stats,
             "dests": [dict(d) for d in self.dests], "cameras": self.cameras,
             "open_path": self.open_path,
+            "recent": [{**e, "files": list(e["files"]), "ready": thumbs.has(e["thumb"])} for e in list(self.recent)],
         }
 
     # ----- the work ---------------------------------------------------------
@@ -242,6 +254,8 @@ class Job:
         except ValueError as e:
             raise JobError(str(e)) from None
         self.open_path = self._shoot_folder(avail[0], items)
+        self._has_jpeg = {pair_key(i.src) for i in items
+                          if i.src.kind == "photos" and not i.src.is_raw and not i.src.is_sidecar}
 
         def todo(dests: list[Destination]):
             out = []
@@ -333,10 +347,33 @@ class Job:
                 })
             if good:
                 ledger.record(item.src, result.hash, good)
+                if self.previews:
+                    self._preview(item, good[0][1])
             if len(good) < len(lacking):
                 self.files_failed += 1
             self.files_done += 1
             on_update(self)
+
+    def _preview(self, item, copy: Path) -> None:
+        """Remember the shot for the filmstrip and ask for its preview, made from the
+        checked copy on the backup drive (faster than the card, and already cached)."""
+        f = item.src
+        if f.is_sidecar or f.kind not in ("photos", "videos"):
+            return
+        key = pair_key(f)
+        entry = next((e for e in self.recent if e["key"] == key), None)
+        if entry is None:
+            entry = {"key": key, "name": item.rel.name, "kind": f.kind, "files": [],
+                     "thumb": None, "info": shot_info(f), "at": time.time()}
+            self.recent.append(entry)
+        entry["files"].append(f.ext.upper())
+        # One preview per shot: the JPG of a JPG + RAW pair, since it's quicker to read.
+        if f.is_raw and key in self._has_jpeg:
+            return
+        if entry["thumb"] is None or not f.is_raw:
+            tid = thumbs.thumb_id(self.card.id, f.rel, f.size, f.mtime)
+            entry.update(thumb=tid, name=item.rel.name, info=shot_info(f))
+            thumbs.request(tid, copy, f.ext, f.kind)
 
     # ----- wrap-up --------------------------------------------------------------
     def _shoot_folder(self, dest: Destination, items) -> str | None:
