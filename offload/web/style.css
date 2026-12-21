@@ -406,7 +406,7 @@ select.input { padding-right: 30px; }
 @keyframes slide-in { from { opacity: 0; transform: translateX(-14px) scale(0.9); } }
 
 /* ----- dashboard: buttons under the photo ---------------------------------------------------------- */
-.side-col { display: grid; gap: 12px; min-width: 0; }
+.side-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .actions-row:empty { display: none; }
 .actions { display: flex; gap: 10px; }
 .actions .btn:not(.square) { flex: 1; height: 46px; font-size: 14.5px; }
