@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>offload · plug in the SD card and walk away</title>
+  <meta name="description" content="Free and open source. offload copies every photo and clip from your SD card to two drives, checks every copy, and tells you when the card is safe to format.">
+  <meta property="og:title" content="offload · plug in the SD card and walk away">
+  <meta property="og:description" content="Verified backups of your camera cards to two drives, then a 'safe to format' ping. Free, open source, runs on your own computer.">
+  <meta property="og:image" content="img/safe-to-format.jpg">
+  <link rel="icon" href="brand/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./" aria-label="offload home"><img src="brand/logo.svg" alt="" width="30" height="30"><span>offload</span></a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/enzocrnt/offload" class="gh">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <img class="wordmark" src="brand/wordmark.svg" alt="offload" width="360">
+      <h1>Plug in the SD card<br>and walk away.</h1>
+      <p class="lede">offload copies every photo and clip to two drives at once, checks each copy against the card,
+        sorts everything into dated folders, and tells you when the card is <b class="safe">safe to format</b>.</p>
+      <div class="ctas">
+        <a class="btn primary" href="demo/">Try the online demo</a>
+        <a class="btn" href="#install">Install it, free</a>
+      </div>
+      <p class="small">Windows, macOS and Linux · open source (MIT) · nothing leaves your computer</p>
+      <figure class="shot">
+        <img src="img/safe-to-format.jpg" alt="The offload dashboard showing a card that is safe to format" width="1440" height="900">
+      </figure>
+    </section>
+
+    <section class="problem">
+      <p>Every photographer has held a card over the format button and wondered:
+        <em>"did I actually back this one up?"</em> Tools for film crews answer that, but they're paid and built for crews.
+        offload answers it for students and solo shooters, for free.</p>
+    </section>
+
+    <section id="how" class="features">
+      <h2>What it does</h2>
+      <div class="grid">
+        <article><span class="ic">⇉</span><h3>Two drives at once</h3>
+          <p>Reads the card once and writes to every backup drive at the same time. The card is the slow part, so a second drive costs almost nothing.</p></article>
+        <article><span class="ic">✓</span><h3>Every copy checked</h3>
+          <p>Each file is read back and compared with the card using a checksum. Only a matching copy gets its real name, so a finished file is always a good one.</p></article>
+        <article><span class="ic">◷</span><h3>"Safe" means something</h3>
+          <p>A card is safe to format only when every photo and clip has enough checked copies, on different physical drives, that still exist.</p></article>
+        <article><span class="ic">▤</span><h3>Sorted for you</h3>
+          <p>Folders by date and shoot name, files named by capture time and camera from EXIF. RAW + JPEG pairs stay together, late nights stay in one day.</p></article>
+        <article><span class="ic">◉</span><h3>A live dashboard</h3>
+          <p>Watch each photo as it's copied, with speed, time left and where it's going. Rename the shoot, eject the card and open the files from one place.</p></article>
+        <article><span class="ic">♪</span><h3>Tells you when it's done</h3>
+          <p>A chime and confetti, a desktop alert, progress in the browser tab, or a push notification on your phone through the free ntfy app.</p></article>
+      </div>
+      <figure class="shot small-shot">
+        <img src="img/copying.jpg" alt="offload copying a card, with a live preview of each photo" width="1440" height="900" loading="lazy">
+      </figure>
+    </section>
+
+    <section id="install" class="install">
+      <h2>Install</h2>
+      <ol>
+        <li><b>Get Python 3.11 or newer</b> from <a href="https://www.python.org/downloads/">python.org</a>. On Windows, tick <i>Add python.exe to PATH</i> in the installer.</li>
+        <li><b>Install offload</b> in a terminal (PowerShell on Windows, Terminal on a Mac):
+          <div class="cmd"><code>pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"</code><button data-copy>Copy</button></div>
+          <span class="hint">On a Mac or Linux, use <code>pip3</code> if <code>pip</code> isn't found.</span></li>
+        <li><b>Try it with a fake card</b>, no card reader needed:
+          <div class="cmd"><code>offload demo</code><button data-copy>Copy</button></div></li>
+        <li><b>Use it for real:</b> run <code>offload</code>, open <i>Settings</i>, add your backup drives, and plug in a card.
+          <div class="cmd"><code>offload</code><button data-copy>Copy</button></div></li>
+      </ol>
+      <p class="note">offload runs entirely on your computer. Your photos are never uploaded, and the dashboard only listens on
+        <code>127.0.0.1</code>, so other devices and websites can't reach it.</p>
+    </section>
+  </main>
+
+  <footer>
+    <img src="brand/logo.svg" alt="" width="22" height="22">
+    <span>offload · free and open source under the MIT license</span>
+    <a href="https://github.com/enzocrnt/offload">Source on GitHub</a>
+  </footer>
+
+  <script>
+    for (const b of document.querySelectorAll("[data-copy]")) {
+      b.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(b.previousElementSibling.textContent);
+          b.textContent = "Copied";
+        } catch {
+          b.textContent = "Select it";
+        }
+        setTimeout(() => (b.textContent = "Copy"), 1600);
+      });
+    }
+  </script>
+</body>
+</html>
