@@ -563,6 +563,9 @@ dialog[open] { animation: dlg-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
 .save-bar.bad { border-color: rgba(239, 68, 68, 0.45); }
 .sb-text { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; color: var(--muted); }
 .save-bar.bad .sb-text { color: #fca5a5; }
+.save-bar.ok { border-color: rgba(34, 197, 94, 0.5); }
+.save-bar.ok .sb-text { color: var(--green-hi); font-weight: 600; }
+.save-bar.ok { min-height: 58px; }
 
 /* ----- folder picker ----------------------------------------------------------------------------------------- */
 .picker[open] { width: min(860px, 94vw); height: min(620px, 90vh); }

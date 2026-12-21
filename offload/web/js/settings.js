@@ -10,6 +10,7 @@ let draft = null; // the settings being edited
 let saved = null; // the settings as last saved, to tell what changed
 let problem = "";
 let notice = "";
+let savedAt = 0; // when the last save worked, to say so for a moment
 let nextId = 1;
 const sections = []; // extra sections other modules add: fn(draft, state) -> html
 
@@ -179,10 +180,14 @@ function alertsSection() {
 
 function saveBar() {
   const dirty = isDirty();
-  return `<div class="save-bar ${dirty || problem ? "show" : ""} ${problem ? "bad" : ""}" role="region" aria-label="Save settings">
-    <span class="sb-text">${problem ? `${icon("alert")}${esc(problem)}` : `${icon("info")}You have changes that aren't saved yet.`}</span>
-    <button class="btn ghost" data-action="discard" ${dirty ? "" : "disabled"}>Discard</button>
-    <button class="btn primary" data-action="save" ${dirty ? "" : "disabled"}>Save changes</button></div>`;
+  const justSaved = !dirty && !problem && Date.now() - savedAt < 2200;
+  const text = problem ? `${icon("alert")}${esc(problem)}`
+    : justSaved ? `${icon("check")}Settings saved.`
+    : `${icon("info")}You have changes that aren't saved yet.`;
+  return `<div class="save-bar ${dirty || problem || justSaved ? "show" : ""} ${problem ? "bad" : ""} ${justSaved ? "ok" : ""}" role="region" aria-label="Save settings">
+    <span class="sb-text" role="status">${text}</span>
+    ${justSaved ? "" : `<button class="btn ghost" data-action="discard" ${dirty ? "" : "disabled"}>Discard</button>
+    <button class="btn primary" data-action="save" ${dirty ? "" : "disabled"}>Save changes</button>`}</div>`;
 }
 
 // ----- changes ------------------------------------------------------------------------------------------
@@ -208,13 +213,13 @@ export function addDrive(path = "", info = {}) {
   const taken = new Set(draft.destinations.map((d) => String(d.name).toLowerCase()));
   let name = info.name || (draft.destinations.length === 0 ? "Photos" : draft.destinations.length === 1 ? "Backup" : `Drive ${draft.destinations.length + 1}`);
   for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${info.name || "Drive"} ${i}`;
+  const on = draft.destinations.filter((x) => x.enabled !== false && String(x.path).trim()).length;
+  if (path && on > 0 && Number(draft.min_copies) >= on) draft.min_copies = Math.min(5, on + 1);
   const d = { name, path, enabled: true, _id: nextId++ };
   if (info.free != null) Object.assign(d, { _free: info.free, _total: info.total });
   draft.destinations.push(d);
   return d;
 }
-  const on = draft.destinations.filter((x) => x.enabled !== false && String(x.path).trim()).length;
-  if (path && on > 0 && Number(draft.min_copies) >= on) draft.min_copies = Math.min(5, on + 1);
 
 /** The folders other drives already use, so the picker can say so. */
 const usedBy = (except) => draft.destinations.filter((d) => d !== except && String(d.path).trim()).map((d) => ({ name: d.name, path: d.path }));
@@ -243,13 +248,13 @@ onAction("remove-drive", async (el) => {
   });
   if (!ok) return;
   draft.destinations = draft.destinations.filter((x) => x !== d);
+  const on = draft.destinations.filter((x) => x.enabled !== false && String(x.path).trim()).length;
+  draft.min_copies = Math.max(1, Math.min(Number(draft.min_copies), on));
   redraw();
 });
 onAction("copies", (el) => {
   draft.min_copies = Math.max(1, Math.min(5, Number(draft.min_copies) + Number(el.dataset.step)));
   redraw();
-  const on = draft.destinations.filter((x) => x.enabled !== false && String(x.path).trim()).length;
-  draft.min_copies = Math.max(1, Math.min(Number(draft.min_copies), on));
 });
 onAction("discard", () => {
   load(saved);
@@ -263,6 +268,8 @@ onAction("save", async () => {
     return;
   }
   load(res.settings);
+  savedAt = Date.now();
+  setTimeout(redraw, 2300); // then the bar slides away
   await refresh();
 });
 onAction("desktop-alerts", async () => {
