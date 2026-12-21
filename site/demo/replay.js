@@ -50,12 +50,18 @@
       if (route === "/api/state") return json(frameNow(rec).state);
       if (route === "/api/history") return json(frameNow(rec).history);
       if (route === "/api/about") return json(rec.about);
+      if (route === "/api/share/preview" && rec.share_preview) return json(rec.share_preview);
+      if (route === "/api/qr" && rec.qr) return new Response(rec.qr, { headers: { "Content-Type": "image/svg+xml" } });
       return json({ error: NOT_HERE }, 400);
     }
     const card = !!frameNow(rec).state.cards.length;
     if (route === "/api/demo/insert" && !card) {
       play(backedUp ? "reinsert" : "insert");
       backedUp = true;
+      return json({ ok: true });
+    }
+    if (route === "/api/share" && card && rec.segments.share && seg !== "share") {
+      play("share");
       return json({ ok: true });
     }
     if (route === "/api/demo/shoot" && card) {

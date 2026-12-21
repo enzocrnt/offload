@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -45,11 +46,11 @@ def busy(state: dict) -> bool:
     return any(j["state"] in ACTIVE for j in state["jobs"]) or any(c.get("checking") or c.get("ejecting") for c in state["cards"])
 
 
-def record(name: str, action: str | None, done, tail: float = 2.0, limit: float = 180) -> dict:
+def record(name: str, action: str | None, done, tail: float = 2.0, limit: float = 180, body: dict | None = None) -> dict:
     """Do action, then save every change the dashboard would see until done(state) holds (plus a moment)."""
     t0 = time.time()
     if action:
-        post(action)
+        post(action, body)
     frames, last, last_hist, finished_at = [], None, None, None
     while True:
         now = time.time()
@@ -111,9 +112,21 @@ def main() -> int:
         card_in = lambda s: bool(s["cards"])  # noqa: E731
         safe = lambda s: card_in(s) and not busy(s) and s["jobs"] and s["jobs"][0]["state"] == "done"  # noqa: E731
         last_job = lambda: (get("/api/state")["jobs"] or [{"id": None}])[0]["id"]  # noqa: E731
+        idle = record("idle", None, lambda s: not card_in(s), tail=0.5)
+        # Sign in to the demo's pretend Google Drive, so sharing shows up in the recording.
+        urllib.request.urlopen(post("/api/drive/connect")["url"], timeout=10).read()
         segments = {
-            "idle": record("idle", None, lambda s: not card_in(s), tail=0.5),
+            "idle": idle,
             "insert": record("insert", "/api/demo/insert", safe),
+        }
+        job = get("/api/state")["jobs"][0]["id"]
+        preview = get(f"/api/share/preview?job={job}")
+        segments["share"] = record("share", "/api/share", lambda s: s["shares"] and s["shares"][0]["state"] == "done",
+                                   tail=1.5, body={"job": job, "photos": "small", "videos": True, "raw": False})
+        link = get("/api/state")["shares"][0]["link"]
+        with urllib.request.urlopen(f"{URL}/api/qr?text={urllib.parse.quote(link)}", timeout=10) as r:
+            qr = r.read().decode()
+        segments |= {
             "shoot": record("shoot", "/api/demo/shoot", lambda s, before=last_job(): safe(s) and s["jobs"][0]["id"] != before),
             "eject": record("eject", "/api/demo/eject", lambda s: not card_in(s) and not busy(s)),
             "reinsert": record("reinsert", "/api/demo/insert", lambda s: card_in(s) and not busy(s), tail=3),
@@ -121,7 +134,7 @@ def main() -> int:
         about = get("/api/about")
 
         scrub = scrubber(base)
-        data = scrub({"segments": segments, "about": about})
+        data = scrub({"segments": segments, "about": about, "share_preview": preview, "qr": qr})
         text = json.dumps(data, separators=(",", ":"))
         leaks = [s for s in {str(Path.home()), str(base), str(work), Path.home().name} if s and s.lower() in text.lower()]
         if leaks:
