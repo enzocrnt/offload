@@ -325,3 +325,36 @@ select.input { padding-right: 30px; }
 @container (max-width: 620px) {
   .stat { grid-column: span 2; }
 }
+
+/* ----- dashboard: copy details ------------------------------------------------------------------ */
+.split { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.details { padding-bottom: 10px; min-height: 100%; }
+.head-right { color: var(--muted); font-weight: 600; }
+.panel-sub { margin: 4px 20px 0; color: var(--muted); font-size: 12.5px; }
+.overall { padding: 14px 20px 6px; }
+.overall .bar { height: 10px; }
+.bar.thin { height: 4px; margin-top: 8px; }
+.steps { list-style: none; margin: 4px 0 0; padding: 0 12px; }
+.step { display: flex; gap: 12px; padding: 11px 8px; border-radius: 10px; animation: rise 0.35s ease both; }
+.step + .step { border-top: 1px solid rgba(255, 255, 255, 0.04); }
+.step-body { flex: 1; min-width: 0; }
+.step-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.step-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step-detail { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.step-note { margin-top: 4px; color: var(--faint); font-size: 12px; }
+.step.error .step-note { color: #fca5a5; }
+.step.warn .step-note { color: #fcd34d; }
+.step.wait .step-title, .step.off .step-title { color: var(--muted); }
+.step-mark { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%; margin-top: -1px; }
+.step-mark .i { width: 14px; height: 14px; stroke-width: 2.6; }
+.step-mark.done { background: var(--green); color: #052e16; animation: pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.step-mark.error { background: var(--red); color: #fff; }
+.step-mark.warn { background: var(--amber); color: #1c1301; }
+.step-mark.wait { border: 2px solid var(--line-2); }
+.step-mark.off { border: 2px dashed var(--line-2); }
+.step-mark.active .spinner { width: 20px; height: 20px; }
+.empty-note { display: flex; align-items: center; gap: 12px; margin: 18px 20px 12px; color: var(--muted); }
+.empty-note .i { width: 28px; height: 28px; color: var(--faint); }
+.problems { margin: 8px 20px 6px; border-radius: 10px; background: var(--red-soft); border: 1px solid rgba(239, 68, 68, 0.25); }
+.problems summary { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; color: #fca5a5; font-weight: 600; }
+.problems ul { margin: 0; padding: 0 14px 12px 34px; color: #fecaca; font: 12px/1.6 var(--mono); }
