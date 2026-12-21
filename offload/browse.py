@@ -45,14 +45,26 @@ def _drives() -> list[dict]:
                         "free": free, "total": total, "system": root == system,
                         "card": looks_like_card(Path(root))})
     else:
-        bases = [Path("/Volumes")] if sys.platform == "darwin" else [Path("/media") / os.environ.get("USER", ""), Path("/mnt")]
+        user = os.environ.get("USER", "")
+        mac = sys.platform == "darwin"
+        if not mac:  # On a Mac the main disk is already in /Volumes.
+            free, total = _usage(Path("/"))
+            out.append({"name": "This computer", "path": "/", "kind": "fixed", "free": free, "total": total,
+                        "system": True, "card": False})
+        bases = [Path("/Volumes")] if mac else [Path("/media") / user, Path("/run/media") / user, Path("/mnt")]
         for base in bases:
             if base.is_dir():
                 for root in sorted(base.iterdir()):
-                    if root.is_dir():
-                        free, total = _usage(root)
-                        out.append({"name": root.name, "path": str(root), "kind": "removable", "free": free,
-                                    "total": total, "system": False, "card": looks_like_card(root)})
+                    try:
+                        if not root.is_dir():
+                            continue
+                        system = root.resolve() == Path("/")  # "Macintosh HD" links to /
+                    except OSError:
+                        continue
+                    free, total = _usage(root)
+                    out.append({"name": root.name, "path": str(root), "kind": "fixed" if system else "removable",
+                                "free": free, "total": total, "system": system,
+                                "card": not system and looks_like_card(root)})
     return out
 
 

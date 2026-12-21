@@ -131,6 +131,18 @@ def _gone(root: Path, seconds: float) -> bool:
     return False
 
 
+def _device_of(root: Path) -> str:
+    """The block device a Linux mount point comes from (/dev/sdb1), or "" if unknown."""
+    try:
+        for line in Path("/proc/mounts").read_text().splitlines():
+            parts = line.split()
+            if len(parts) > 1 and parts[1].replace("\\040", " ") == str(root):
+                return parts[0] if parts[0].startswith("/dev/") else ""
+    except OSError:
+        pass
+    return ""
+
+
 def eject(card: Card) -> str | None:
     """Eject a card so it can be pulled out safely. Returns a problem to show, or None."""
     if card.simulated:
@@ -149,7 +161,16 @@ def eject(card: Card) -> str | None:
             if r.returncode == 0:
                 return None
         else:
-            return "Eject the card from your file manager."
+            # Linux: gio is on most desktops and needs no password; umount works where a user may unmount.
+            for cmd in (["gio", "mount", "--eject", str(root)], ["udisksctl", "unmount", "--block-device", _device_of(root)], ["umount", str(root)]):
+                if not cmd[-1]:
+                    continue
+                try:
+                    if subprocess.run(cmd, capture_output=True, text=True, timeout=30).returncode == 0 and _gone(root, 4):
+                        return None
+                except FileNotFoundError:
+                    continue
+            return "The card couldn't be ejected here. Eject it from your file manager."
     except (OSError, subprocess.SubprocessError):
         pass
     return "The card couldn't be ejected. Close any windows or apps using it and try again."

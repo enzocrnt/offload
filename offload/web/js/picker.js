@@ -83,7 +83,7 @@ function warning() {
   const taken = (opts.used || []).find((u) => sameFolder(u.path, here.path));
   if (taken) return `<p class="pk-warn">${icon("alert")}${esc(taken.name)} already copies to this folder.</p>`;
   const d = driveOf(here.path);
-  if (d && d.system) return `<p class="pk-warn">${icon("info")}This is the drive Windows is on. It works, but a separate drive keeps your photos safe if this computer breaks.</p>`;
+  if (d && d.system) return `<p class="pk-warn">${icon("info")}This is your computer's main drive. It works, but a separate drive keeps your photos safe if this computer breaks.</p>`;
   return "";
 }
 
@@ -96,7 +96,7 @@ function draw() {
     <h3>Drives</h3>
     ${drives.length ? drives.map((d) => `<button class="pk-place ${current === d ? "on" : ""}" data-action="pk-go" data-path="${esc(d.path)}"
         ${d.card ? `disabled title="This is a memory card"` : ""}>
-        ${icon(d.card ? "sd" : driveIcon(d))}<span><b>${esc(d.name)}</b><small class="num">${d.card ? "Memory card" : d.total ? `${bytes(d.free)} free` : ""}${d.system ? " \u00b7 Windows" : ""}</small></span></button>`).join("")
+        ${icon(d.card ? "sd" : driveIcon(d))}<span><b>${esc(d.name)}</b><small class="num">${d.card ? "Memory card" : d.total ? `${bytes(d.free)} free` : ""}${d.system ? " \u00b7 Main drive" : ""}</small></span></button>`).join("")
       : `<p class="pk-none">No drives found.</p>`}
     <h3>Folders</h3>
     ${folders.map((f) => `<button class="pk-place" data-action="pk-go" data-path="${esc(f.path)}">${icon(f.name === "Home" ? "home" : f.name === "Pictures" ? "image" : f.name === "Videos" ? "play" : "folder")}<span><b>${esc(f.name)}</b></span></button>`).join("")}
