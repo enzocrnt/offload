@@ -9,6 +9,12 @@
 offload copies every photo and clip to two drives at once, checks each copy against the card, sorts everything into dated folders, and tells you when the card is safe to format, on your screen and on your phone.</p>
 
 <p align="center">
+  <a href="https://enzocrnt.github.io/offload/demo/"><b>Try the online demo</b></a> ·
+  <a href="https://enzocrnt.github.io/offload/">Website</a> ·
+  <a href="#install">Install</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/enzocrnt/offload/actions/workflows/tests.yml"><img src="https://github.com/enzocrnt/offload/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-1f2937" alt="Windows, macOS and Linux">
   <img src="https://img.shields.io/badge/license-MIT-3B6CFC" alt="MIT license">
@@ -31,6 +37,8 @@ On macOS and Linux, use `pip3` if `pip` isn't found. Prefer not to install anyth
 offload runs entirely on your computer. Nothing is uploaded, and the dashboard only listens on `127.0.0.1`, so other devices and websites can't reach it.
 
 ## Try it in 30 seconds (no card reader needed)
+
+Just want a look? The [online demo](https://enzocrnt.github.io/offload/demo/) plays a recorded run right in your browser. To run it yourself:
 
 ```
 offload demo
