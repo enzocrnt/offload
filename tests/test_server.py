@@ -39,7 +39,7 @@ class ServerTests(Temp):
         self.assertEqual(set(about["previews"]), {"photos", "videos"})
         self.assertTrue(about["version"])
         self.assertEqual(self.request("GET", "/")[:2], (200, "text/html; charset=utf-8"))
-        self.assertEqual(self.request("GET", "/static/app.js")[:2], (200, "text/javascript; charset=utf-8"))
+        self.assertEqual(self.request("GET", "/static/js/main.js")[:2], (200, "text/javascript; charset=utf-8"))
         self.assertEqual(self.request("GET", "/static/../server.py")[0], 404)
 
     def test_requests_for_other_hosts_are_refused(self):
