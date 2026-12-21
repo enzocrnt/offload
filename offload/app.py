@@ -164,6 +164,14 @@ class App:
         with self.lock:
             return next((j for j in self.jobs if j.id == job_id), None)
 
+    def open_path_for(self, job_id: str) -> str | None:
+        """The shoot folder of an offload: from this run, or from the history of past ones."""
+        job = self.job(job_id)
+        if job is not None:
+            return job.open_path
+        record = next((r for r in self.history.newest(500) if r.get("id") == job_id), None)
+        return record.get("open_path") if record else None
+
     def _work(self) -> None:
         while True:
             job = self.queue.get()

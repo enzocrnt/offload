@@ -334,6 +334,7 @@ select.input { padding-right: 30px; }
 .overall { padding: 14px 20px 6px; }
 .overall .bar { height: 10px; }
 .bar.thin { height: 4px; margin-top: 8px; }
+.bar.space > i { background: #4b6bd8; }
 .steps { list-style: none; margin: 4px 0 0; padding: 0 12px; }
 .step { display: flex; gap: 12px; padding: 11px 8px; border-radius: 10px; animation: rise 0.35s ease both; }
 .step + .step { border-top: 1px solid rgba(255, 255, 255, 0.04); }
@@ -403,3 +404,29 @@ select.input { padding-right: 30px; }
 .shimmer { position: absolute; inset: 0; background: linear-gradient(100deg, #161b27 30%, #222a3a 50%, #161b27 70%); background-size: 300% 100%; animation: shimmer 1.2s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -200% 0; } }
 @keyframes slide-in { from { opacity: 0; transform: translateX(-14px) scale(0.9); } }
+
+/* ----- dashboard: buttons under the photo ---------------------------------------------------------- */
+.side-col { display: grid; gap: 12px; min-width: 0; }
+.actions-row:empty { display: none; }
+.actions { display: flex; gap: 10px; }
+.actions .btn:not(.square) { flex: 1; height: 46px; font-size: 14.5px; }
+.actions .btn.square { width: 46px; height: 46px; }
+.actions .btn .i { width: 18px; height: 18px; }
+.action-note { display: flex; align-items: center; gap: 8px; margin: 10px 2px 0; font-size: 13px; animation: rise 0.3s ease both; }
+.action-note.ok { color: #86efac; }
+.action-note.bad { color: #fca5a5; }
+
+/* ----- pop-up questions ------------------------------------------------------------------------------ */
+dialog { padding: 0; border: 1px solid var(--line-2); border-radius: 18px; background: var(--panel); color: var(--text); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+dialog::backdrop { background: rgba(4, 6, 10, 0.62); backdrop-filter: blur(3px); }
+dialog[open] { animation: dlg-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+@keyframes dlg-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+.dlg { width: min(440px, 92vw); padding: 24px; }
+.dlg h2 { font-size: 18px; margin: 0 0 6px; }
+.dlg-body { margin: 0 0 16px; color: var(--muted); }
+.dlg-icon { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 14px; border-radius: 12px; background: var(--blue-soft); color: var(--blue-hi); }
+.dlg-icon.danger { background: var(--amber-soft); color: var(--amber); }
+.dlg-icon .i { width: 22px; height: 22px; }
+.dlg-input { width: 100%; }
+.dlg-error { min-height: 18px; margin: 6px 0 0; color: #fca5a5; font-size: 13px; }
+.dlg-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }

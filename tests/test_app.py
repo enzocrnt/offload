@@ -46,6 +46,9 @@ class AppTests(Temp):
         offloads = self.app.history_snapshot()["offloads"]
         self.assertEqual((offloads[0]["id"], offloads[0]["state"], offloads[0]["safe"]), (job.id, "done", True))
         self.assertEqual(App(self.cfg).history.newest(1)[0]["id"], job.id, "history should survive a restart")
+        # Its folder can still be opened after a restart, when the job itself is gone.
+        self.assertEqual(App(self.cfg).open_path_for(job.id), job.open_path)
+        self.assertIsNone(App(self.cfg).open_path_for("nope"))
 
     def test_next_shoot_name_is_used_when_a_card_starts_on_its_own(self):
         self.app.set_next_shoot("  Graduation ")

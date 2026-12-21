@@ -187,8 +187,7 @@ class Handler(BaseHTTPRequestHandler):
         """Open a folder in Explorer: only a job's shoot folder or a backup drive folder."""
         path = None
         if body.get("job_id"):
-            job = self.app.job(str(body["job_id"]))
-            path = job.open_path if job else None
+            path = self.app.open_path_for(str(body["job_id"]))
         elif body.get("dest") is not None:
             dests = self.app.cfg.destinations
             i = int(body["dest"])

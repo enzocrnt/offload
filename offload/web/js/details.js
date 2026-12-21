@@ -11,8 +11,9 @@ const mark = {
   off: `<span class="step-mark off"></span>`,
 };
 
-function row(key, state, title, detail = "", progress = null, note = "") {
-  const bar = progress === null ? "" : `<div class="bar thin ${state === "done" ? "good" : state === "active" ? "live" : ""}"><i style="width:${Math.min(100, progress).toFixed(1)}%"></i></div>`;
+function row(key, state, title, detail = "", progress = null, note = "", barTone = null) {
+  const tone = barTone ?? (state === "done" ? "good" : state === "active" ? "live" : "");
+  const bar = progress === null ? "" : `<div class="bar thin ${tone}"><i style="width:${Math.min(100, progress).toFixed(1)}%"></i></div>`;
   return `<li class="step ${state}" data-key="${esc(key)}">${mark[state]}
     <div class="step-body"><div class="step-line"><span class="step-title">${title}</span><span class="step-detail num">${detail}</span></div>
     ${bar}${note ? `<div class="step-note">${note}</div>` : ""}</div></li>`;
@@ -100,7 +101,7 @@ function drivesOverview(s) {
     const state = !d.enabled ? "off" : d.connected ? (d.warning ? "warn" : "done") : "warn";
     const detail = !d.enabled ? "Turned off" : d.connected ? `${bytes(d.free)} free` : "Not connected";
     const used = d.total ? (100 * (d.total - d.free)) / d.total : null;
-    return row(`d-${d.name}`, state, driveName(d), detail, d.enabled && d.connected ? used : null, esc(d.warning || ""));
+    return row(`d-${d.name}`, state, driveName(d), detail, d.enabled && d.connected ? used : null, esc(d.warning || ""), "space");
   });
   const ready = s.destinations.filter((d) => d.enabled && d.connected).length;
   const need = s.settings.min_copies;
