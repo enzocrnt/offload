@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,18 @@ version = "0.1.0"
 description = "Plug in an SD card and walk away: verified backups to two drives, then a 'safe to format' ping."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = []
+classifiers = [
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Topic :: Multimedia :: Graphics :: Capture :: Digital Camera",
+]
+
+[project.urls]
+Homepage = "https://github.com/enzocrnt/offload"
 
 [project.optional-dependencies]
 # Sharp previews of photos while they copy, and real images in the demo.
@@ -22,4 +33,4 @@ offload = "offload.cli:main"
 packages = ["offload"]
 
 [tool.setuptools.package-data]
-offload = ["web/*"]
+offload = ["web/*", "web/js/*", "web/brand/*"]
