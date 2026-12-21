@@ -472,3 +472,23 @@ dialog[open] { animation: dlg-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
 .f-text { font-size: 13px; line-height: 1.4; }
 .f-time { color: var(--faint); font-size: 11.5px; white-space: nowrap; margin-top: 1px; }
 @keyframes feed-in { from { opacity: 0; transform: translateY(-8px); } }
+
+/* ----- toasts ------------------------------------------------------------------------------ */
+.toasts { position: fixed; right: 20px; bottom: 20px; z-index: 50; display: grid; gap: 10px; width: min(380px, calc(100vw - 40px)); }
+.toast {
+  display: grid; grid-template-columns: 26px minmax(0, 1fr) 24px; align-items: start; gap: 10px; padding: 12px 12px 12px 14px;
+  border-radius: 14px; border: 1px solid var(--line-2); background: rgba(22, 26, 36, 0.92); backdrop-filter: blur(12px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); animation: toast-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.toast.out { animation: toast-out 0.25s ease forwards; }
+.t-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--blue-soft); color: var(--blue-hi); }
+.t-icon .i { width: 15px; height: 15px; stroke-width: 2.4; }
+.toast.ok .t-icon { background: var(--green-soft); color: var(--green-hi); }
+.toast.warn .t-icon { background: var(--amber-soft); color: var(--amber); }
+.toast.error .t-icon { background: var(--red-soft); color: #f87171; }
+.t-text { padding-top: 3px; font-size: 13.5px; line-height: 1.4; }
+.t-close { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--faint); cursor: pointer; }
+.t-close:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.t-close .i { width: 14px; height: 14px; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
+@keyframes toast-out { to { opacity: 0; transform: translateX(30px); } }

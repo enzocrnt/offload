@@ -75,5 +75,5 @@ onAction("rename", async (el) => {
     },
   });
   if (name === null || !result) return;
-  tell(result.moved ? `Renamed. Moved ${plural(result.moved, "file")} on ${plural(result.drives, "drive")}.` : "Renamed.");
+  if (!result.moved) tell("Renamed.");  // a move shows up as a toast from the activity feed
 });
