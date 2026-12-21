@@ -6,7 +6,7 @@ from offload.cards import card_for_path
 from offload.config import Config, Destination
 from offload.fakecard import make_fake_card
 from offload.history import JsonLog
-from offload.job import ACTIVE
+from offload.job import ACTIVE, Job
 from tests.test_copy_and_jobs import Temp
 
 
@@ -56,6 +56,37 @@ class AppTests(Temp):
         self.assertEqual(len(self.app.jobs), 1)
         self.assertTrue(self.app.cards[self.card.id]["status"]["safe"])
         self.assertIn("already backed up", self.app.activity.newest(1)[0]["text"])
+
+
+class EjectTests(Temp):
+    def test_demo_card_ejects_and_copying_card_does_not(self):
+        app = App(Config(destinations=[Destination("Photos", self.tmp / "A")], path=self.tmp / "offload.toml",
+                         auto_start=False), demo_dir=self.tmp / "demo")
+        root = self.tmp / "demo" / "EOS_DIGITAL"
+        make_fake_card(root, photos=1, raw_mb=0.1, videos=0)
+        app.demo_insert()
+        card = card_for_path(root)
+        app._on_insert(card)
+        self.assertTrue(wait(lambda: not app.cards[card.id]["checking"]))
+        self.assertTrue(app.snapshot()["cards"][0]["ejectable"])
+
+        busy = Job(card, app.cfg)
+        busy.state = "copying"
+        app.jobs.insert(0, busy)
+        self.assertIn("Stop the copy first", app.eject(card.id))
+        busy.state = "done"
+
+        self.assertIsNone(app.eject(card.id))
+        self.assertNotIn(root, app.cfg.extra_paths)
+        self.assertIn("ejected", app.activity.newest(1)[0]["text"])
+
+    def test_a_watched_folder_is_not_a_card(self):
+        app = App(Config(path=self.tmp / "offload.toml"))
+        folder = make_fake_card(self.tmp / "Folder", photos=1, raw_mb=0.1, videos=0)
+        card = card_for_path(folder)
+        app._on_insert(card)
+        self.assertFalse(app.snapshot()["cards"][0]["ejectable"])
+        self.assertIn("not a card", app.eject(card.id))
 
 
 class JsonLogTests(Temp):

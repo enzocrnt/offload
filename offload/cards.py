@@ -6,8 +6,10 @@ import os
 import re
 import shutil
 import string
+import subprocess
 import sys
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
@@ -70,9 +72,87 @@ if os.name == "nt":
 
     def _drive_type(root: str) -> int:
         return _k32.GetDriveTypeW(ctypes.c_wchar_p(root))
+
+    _k32.CreateFileW.restype = wintypes.HANDLE
+    _k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                 wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    _k32.DeviceIoControl.restype = wintypes.BOOL
+    _k32.DeviceIoControl.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
+                                     wintypes.LPVOID, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID]
+    _k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    _INVALID_HANDLE = wintypes.HANDLE(-1).value
+    _LOCK, _DISMOUNT = 0x00090018, 0x00090020  # FSCTL_LOCK_VOLUME, FSCTL_DISMOUNT_VOLUME
+    _MEDIA_REMOVAL, _EJECT = 0x002D4804, 0x002D4808  # IOCTL_STORAGE_MEDIA_REMOVAL, _EJECT_MEDIA
+
+    def _ioctl(handle, code: int, buf=None, size: int = 0) -> bool:
+        out = wintypes.DWORD()
+        return bool(_k32.DeviceIoControl(handle, code, buf, size, None, 0, ctypes.byref(out), None))
+
+    def _eject_with_ioctls(letter: str) -> bool:
+        """Lock, dismount and eject the volume, like Windows does. False if Windows says no."""
+        handle = _k32.CreateFileW(f"\\\\.\\{letter}:", 0x80000000 | 0x40000000, 0x1 | 0x2, None, 3, 0, None)
+        if handle in (None, _INVALID_HANDLE):
+            return False
+        try:
+            for _ in range(8):  # something may be reading the card for a moment
+                if _ioctl(handle, _LOCK):
+                    break
+                time.sleep(0.25)
+            else:
+                return False
+            if not _ioctl(handle, _DISMOUNT):
+                return False
+            allow = ctypes.c_ubyte(0)
+            _ioctl(handle, _MEDIA_REMOVAL, ctypes.byref(allow), 1)
+            return _ioctl(handle, _EJECT)
+        finally:
+            _k32.CloseHandle(handle)
+
+    def _eject_with_explorer(letter: str) -> None:
+        """Ask Explorer to eject the drive: the same as right-click > Eject."""
+        script = (
+            f"$d = (New-Object -ComObject Shell.Application).Namespace(17).ParseName('{letter}:\\'); "
+            "$v = $d.Verbs() | Where-Object { $_.Name -replace '&', '' -match '^(Eject|Auswerfen|Éjecter|Expulsar|Espulsione|Ejetar|Uitwerpen|Wysuń)$' } | Select-Object -First 1; "
+            "if ($v) { $v.DoIt() } else { $d.InvokeVerb('Eject') }"
+        )
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                       capture_output=True, timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 else:
     def volume_info(root: str):
         return None
+
+
+def _gone(root: Path, seconds: float) -> bool:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if (volume_info(str(root)) if os.name == "nt" else None) is None and not looks_like_card(root):
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def eject(card: Card) -> str | None:
+    """Eject a card so it can be pulled out safely. Returns a problem to show, or None."""
+    if card.simulated:
+        return "This is a folder, not a card, so there's nothing to eject."
+    root = Path(card.root)
+    try:
+        if os.name == "nt":
+            letter = str(root)[0].upper()
+            if _eject_with_ioctls(letter) and _gone(root, 4):
+                return None
+            _eject_with_explorer(letter)
+            if _gone(root, 8):
+                return None
+        elif sys.platform == "darwin":
+            r = subprocess.run(["diskutil", "eject", str(root)], capture_output=True, text=True, timeout=30)
+            if r.returncode == 0:
+                return None
+        else:
+            return "Eject the card from your file manager."
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "The card couldn't be ejected. Close any windows or apps using it and try again."
 
 
 def _simulated(path: Path) -> Card:

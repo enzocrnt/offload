@@ -33,6 +33,8 @@ class Config:
     # Two folders on the same physical drive only count as one copy.
     separate_drives: bool = True
     auto_start: bool = True
+    # Eject the card as soon as it's safe to format, so it can just be pulled out.
+    auto_eject: bool = False
     ntfy_topic: str = ""
     ntfy_server: str = "https://ntfy.sh"
     extra_paths: list[Path] = field(default_factory=list)
@@ -88,6 +90,7 @@ def load(path: Path) -> Config:
 
     watch = data.get("watch", {})
     cfg.auto_start = bool(watch.get("auto_start", cfg.auto_start))
+    cfg.auto_eject = bool(watch.get("auto_eject", cfg.auto_eject))
     cfg.extra_paths = [_resolve(base, str(p)) for p in watch.get("extra_paths", [])]
 
     notify = data.get("notify", {})
@@ -140,6 +143,8 @@ def dumps(cfg: Config) -> str:
         "[watch]",
         "# Start copying as soon as a card is plugged in.",
         f"auto_start = {'true' if cfg.auto_start else 'false'}",
+        "# Eject the card when it's safe to format.",
+        f"auto_eject = {'true' if cfg.auto_eject else 'false'}",
         "# Extra folders to treat like cards (handy for testing without a card reader).",
         "extra_paths = [" + ", ".join(_str(str(p)) for p in cfg.extra_paths) + "]",
         "",

@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from . import config as config_mod
+from . import cards as cards_mod
 from . import fakecard, thumbs
 from .cards import Card, CardWatcher
 from .config import Config, Destination
@@ -106,7 +107,7 @@ class App:
                     job.cancel()
         if busy:
             self.log(f"{card.label} was removed while it was being copied", "warn", card)
-        else:
+        elif not (entry and entry.get("ejected")):
             self.log(f"{card.label} removed", card=card)
 
     def check(self, card_id: str) -> dict | None:
@@ -173,12 +174,46 @@ class App:
             job.run(update)
             if job.started:
                 self._finished(job)
+                if job.state == "done" and self.cfg.auto_eject:
+                    self.eject(job.card.id)
             with self.lock:
                 entry = self.cards.get(job.card.id)
                 if entry and job.status is not None:
                     entry["status"] = job.status
             if entry and entry["present"] and job.status is None:
                 self.check(job.card.id)
+
+    def eject(self, card_id: str) -> str | None:
+        """Eject a card. Returns a problem to show, or None when it can be pulled out."""
+        with self.lock:
+            entry = self.cards.get(card_id)
+            if not entry or not entry["present"]:
+                return "That card isn't plugged in anymore."
+            if any(j.card.id == card_id and j.state in ACTIVE for j in self.jobs):
+                return "Stop the copy first, then eject the card."
+            card = entry["card"]
+            entry["ejecting"] = True
+        try:
+            if self._is_demo(card):
+                self.demo_eject()
+                problem = None
+            else:
+                problem = cards_mod.eject(card)
+        finally:
+            entry["ejecting"] = False
+        if problem:
+            self.log(f"Couldn't eject {card.label}: {problem}", "warn", card)
+            return problem
+        entry["ejected"] = True
+        if entry["status"] and entry["status"]["safe"]:
+            self.log(f"{card.label} ejected. It's safe to format.", "ok", card)
+        else:
+            self.log(f"{card.label} ejected. Some files on it aren't backed up yet.", "warn", card)
+        return None
+
+    def _is_demo(self, card: Card) -> bool:
+        demo = self._demo_card()
+        return bool(card.simulated and demo is not None and Path(card.root) == demo)
 
     def _finished(self, job: Job) -> None:
         s = job.snapshot()
@@ -245,9 +280,12 @@ class App:
             for cid, e in sorted(self.cards.items(), key=lambda kv: -kv[1]["inserted"]):
                 latest = next((j for j in jobs if j["card_id"] == cid), None)
                 cover = e.get("cover")
-                cards.append({**e["card"].as_dict(), "present": e["present"], "checking": e["checking"],
+                card = e["card"]
+                cards.append({**card.as_dict(), "present": e["present"], "checking": e["checking"],
                               "status": e["status"], "job": latest,
-                              "cover": cover if thumbs.has(cover) else None})
+                              "cover": cover if thumbs.has(cover) else None,
+                              "ejectable": (card.removable and not card.simulated) or self._is_demo(card),
+                              "ejecting": bool(e.get("ejecting"))})
         return {
             "cards": cards,
             "jobs": jobs[:12],
@@ -266,7 +304,7 @@ class App:
             "folder": c.folder, "file": c.file, "day_starts_at": c.day_starts_at,
             "kind_folders": dict(c.kind_folders), "separate_raw": c.separate_raw,
             "min_copies": c.min_copies, "separate_drives": c.separate_drives,
-            "auto_start": c.auto_start, "ntfy_topic": c.ntfy_topic,
+            "auto_start": c.auto_start, "auto_eject": c.auto_eject, "ntfy_topic": c.ntfy_topic,
             "config_path": str(c.path) if c.path else None,
         }
 
@@ -293,6 +331,7 @@ class App:
         new.separate_raw = bool(data.get("separate_raw", new.separate_raw))
         new.min_copies = int(data.get("min_copies", new.min_copies))
         new.auto_start = bool(data.get("auto_start", new.auto_start))
+        new.auto_eject = bool(data.get("auto_eject", new.auto_eject))
         new.separate_drives = bool(data.get("separate_drives", new.separate_drives))
         new.ntfy_topic = str(data.get("ntfy_topic") or "").strip()
         if not 0 <= new.day_starts_at <= 12:
