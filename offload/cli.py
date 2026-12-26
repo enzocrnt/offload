@@ -165,6 +165,24 @@ def cmd_app(args) -> int:
     return desktop.run(lambda: App(cfg), args.port or cfg.port, hidden=args.hidden)
 
 
+def cmd_shortcut(args) -> int:
+    import importlib.util
+
+    from . import desktop, shortcut
+
+    if not importlib.util.find_spec("webview"):
+        _say(desktop.MISSING)
+        return 1
+    try:
+        made = shortcut.make(config_mod.find(args.config))
+    except (OSError, ValueError) as e:
+        _say(f"Couldn't make the shortcut: {e}")
+        return 1
+    for path in made:
+        _say(f"Made {path}")
+    return 0
+
+
 def cmd_demo(args) -> int:
     from .app import App
     from .fakecard import make_fake_card
@@ -218,6 +236,9 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--hidden", action="store_true", help="Start by the clock, without opening the window")
     a.add_argument("--config", default=argparse.SUPPRESS, help=argparse.SUPPRESS)  # also after "app", for offload-app
     a.set_defaults(func=cmd_app)
+
+    k = sub.add_parser("shortcut", help="Put an offload icon on the desktop and in the Start menu (Windows)")
+    k.set_defaults(func=cmd_shortcut)
 
     m = sub.add_parser("demo", help="Try offload with a fake SD card, no card reader needed")
     m.add_argument("--dir", default="demo", help="Where to put the demo files (default: ./demo)")

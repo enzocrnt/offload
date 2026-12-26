@@ -10,7 +10,7 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from offload import desktop, server, single, startup
+from offload import desktop, server, shortcut, single, startup
 from offload.app import App
 from offload.config import Config
 
@@ -135,6 +135,22 @@ class WayInTests(unittest.TestCase):
         self.assertEqual(self.command(), ["app"])
         self.assertEqual(self.command("--hidden"), ["app", "--hidden"])
         self.assertEqual(self.command("demo", "--dir", "x"), ["demo", "--app", "--dir", "x"])
+
+
+@unittest.skipUnless(os.name == "nt", "Windows only")
+class ShortcutTests(Base):
+    def test_a_shortcut_opens_the_app_with_its_own_icon(self):
+        for _ in range(2):  # making it again replaces it
+            made = shortcut.make(folders=[self.home])
+        self.assertEqual(made, [self.home / "offload.lnk"])
+        data = made[0].read_bytes()
+        for text in ("start.pyw", "offload.ico", desktop.APP_ID):
+            self.assertIn(text.encode("utf-16-le"), data)
+        self.assertNotIn("--hidden".encode("utf-16-le"), data)
+
+    def test_a_folder_that_is_not_there_is_an_error(self):
+        with self.assertRaises(OSError):
+            shortcut.make(folders=[self.home / "gone"])
 
 
 class OneAtATimeTests(Base):

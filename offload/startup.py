@@ -22,18 +22,23 @@ def supported() -> bool:
     return os.name == "nt"
 
 
-def command(config: Path | None = None) -> str:
-    """What Windows should run: offload, waiting by the clock, with the settings used now."""
+def way_in(config: Path | None = None, *options: str) -> list[str]:
+    """How to open the app from anywhere, with the settings used now."""
     if getattr(sys, "frozen", False):  # offload.exe
         parts = [sys.executable]
     else:  # pythonw is Python without a console window
         quiet = Path(sys.executable).with_name("pythonw.exe")
         parts = [str(quiet if quiet.exists() else sys.executable), str(Path(__file__).with_name("start.pyw"))]
-    parts.append("--hidden")
+    parts += options
     # Windows starts it from another folder, so a settings file found "here" has to be named.
     if config and config.resolve() != (home() / "offload.toml").resolve():
         parts += ["--config", str(config.resolve())]
-    return subprocess.list2cmdline(parts)
+    return parts
+
+
+def command(config: Path | None = None) -> str:
+    """What Windows should run at sign-in: offload, waiting by the clock."""
+    return subprocess.list2cmdline(way_in(config, "--hidden"))
 
 
 def _read(key: str):
