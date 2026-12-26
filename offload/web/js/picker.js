@@ -104,7 +104,7 @@ function draw() {
 
   let main;
   if (!here) {
-    main = `<div class="pk-start">${icon("drive")}<b>Pick a drive on the left</b><p>An external SSD, a USB drive or a second internal drive is best: if one drive fails, your other copy is safe.</p></div>`;
+    main = `<div class="pk-start">${icon("drive")}<b>Pick a drive or folder</b><p>An external SSD, a USB drive or a second internal drive is best: if one drive fails, your other copy is safe.</p></div>`;
   } else {
     const crumbs = here.crumbs.map((c, i) => i === here.crumbs.length - 1
       ? `<span class="crumb now">${esc(c.name)}</span>`

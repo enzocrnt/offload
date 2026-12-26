@@ -10,7 +10,7 @@ for real, commits it, and adds a note at the bottom.
 - [x] 3. The logo is the icon for the app, window, taskbar and tray.
 - [x] 4. Opening it twice brings back the first window instead of starting a second offload.
 - [x] 5. Google sign-in opens the normal browser, then the app shows it's connected.
-- [ ] 6. The layout works at small window sizes.
+- [x] 6. The layout works at small window sizes.
 - [ ] 7. "Start with Windows" in Settings, off by default.
 - [ ] 8. PyInstaller builds offload.exe, and it opens and backs up the demo card.
 - [ ] 9. `python -m offload` still works in the browser, and the core still needs no extra packages.
@@ -62,3 +62,14 @@ thread and froze it, so `_raise` asks Windows directly.
 only thing missing was the way back: once Google says yes, offload brings its window to the front.
 Tested with the demo's pretend account and a real click; not tried on a real Google account from
 the app. Testing tip: `webview.settings["REMOTE_DEBUGGING_PORT"]` lets a test click inside the window.
+
+**Round 6: small windows.** The layout now changes in steps as the window narrows (CSS *media queries*:
+styles that only apply below a certain width). Under 1100 px the sidebar shrinks to icons, under 860 px
+the side-by-side panels stack, and under 620 px the sidebar becomes a bar across the top. The big window
+looks the same as before. Checked every screen from 420 to 1280 px wide with a script that lists anything
+sticking out of the page, and by eye. It also turned up an older bug: the "Save changes" bar in Settings
+was stuck to the bottom of the page instead of the window, because an animation that moves an element
+(and keeps its last frame) makes everything `position: fixed` inside it stick to that element.
+`animation-fill-mode: backwards` fixes it. Two traps when testing: `style.css` is stored with Windows line
+endings, so scripts must keep them, and asking the page for an element instead of true/false looks like
+a freeze.

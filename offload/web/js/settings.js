@@ -207,8 +207,8 @@ function automationSection() {
     <div class="sec-head"><span class="sec-icon">${icon("zap")}</span><div><h2 id="h-auto">Automation</h2><p>What offload does on its own.</p></div></div>
     ${toggleRow("auto_start", "Start copying when a card is plugged in", "Otherwise, click Offload now on the dashboard.", draft.auto_start)}
     ${toggleRow("auto_eject", "Eject the card when it's safe to format", "Then it can be pulled out right away.", draft.auto_eject)}
-    ${toggleRow("sound", "Play a chime when a card is done", "Only in this browser.", pref("sound"), "pref")}
-    ${toggleRow("confetti", "Celebrate with confetti", "Only in this browser.", pref("confetti"), "pref")}
+    ${toggleRow("sound", "Play a chime when a card is done", current.state.desktop ? "Only in this app." : "Only in this browser.", pref("sound"), "pref")}
+    ${toggleRow("confetti", "Celebrate with confetti", current.state.desktop ? "Only in this app." : "Only in this browser.", pref("confetti"), "pref")}
   </section>`;
 }
 
