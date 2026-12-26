@@ -10,7 +10,7 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from offload import desktop, server, single
+from offload import desktop, server, single, startup
 from offload.app import App
 from offload.config import Config
 
@@ -193,6 +193,97 @@ class SignInTests(Base):
         self.assertIn("try again from Settings", self.visit(app, "error=access_denied"))
         self.assertFalse(app.drive.connected)
         self.assertFalse(self.back.wait(2))
+
+
+class StartupTests(Base):
+    """"Start with Windows". These use their own corner of the registry, never the real Run list."""
+
+    def setUp(self):
+        super().setUp()
+        base = rf"Software\offload-tests-{os.getpid()}"
+        for name, key in (("RUN", base + r"\Run"), ("APPROVED", base + r"\Approved")):
+            patch = mock.patch.object(startup, name, key)
+            patch.start()
+            self.addCleanup(patch.stop)
+            self.addCleanup(self.delete, key)
+        self.base = base
+        self._cleanups.insert(0, (self.delete, (base,), {}))  # cleanups run last to first
+
+    def delete(self, key):
+        if os.name == "nt":
+            import winreg
+            try:
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
+            except OSError:
+                pass
+
+    def write(self, key, value, kind):
+        import winreg
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
+            winreg.SetValueEx(k, startup.NAME, 0, kind, value)
+
+    def test_the_command_names_a_settings_file_only_when_it_is_not_the_usual_one(self):
+        self.assertIn("start.pyw", startup.command())
+        self.assertTrue(startup.command(self.home / "offload.toml").endswith("--hidden"))
+        self.assertIn("--config", startup.command(self.home / "elsewhere" / "offload.toml"))
+        with mock.patch.object(sys, "frozen", True, create=True), \
+                mock.patch.object(sys, "executable", r"C:\My apps\offload.exe"):
+            self.assertEqual(startup.command(), r'"C:\My apps\offload.exe" --hidden')
+
+    def test_only_offered_in_the_app_with_real_cards(self):
+        app = self.app()
+        self.assertIsNone(app.snapshot()["startup"])
+        with self.assertRaises(ValueError):
+            app.set_startup(True)
+        app.desktop, app.demo_dir = True, self.home
+        self.assertFalse(app.startup_allowed())
+
+    @unittest.skipUnless(os.name == "nt", "Windows only")
+    def test_off_until_turned_on_and_off_again(self):
+        app = self.app()
+        app.desktop = True
+        self.assertIs(app.snapshot()["startup"], False)
+        app.set_startup(True)
+        self.assertIs(app.snapshot()["startup"], True)
+        app.set_startup(False)
+        self.assertIs(app.snapshot()["startup"], False)
+        app.set_startup(False)  # already off: fine
+
+    @unittest.skipUnless(os.name == "nt", "Windows only")
+    def test_task_manager_can_turn_it_off_and_settings_can_turn_it_back_on(self):
+        import winreg
+        startup.turn(True)
+        self.write(startup.APPROVED, b"\x03" + bytes(11), winreg.REG_BINARY)
+        self.assertFalse(startup.is_on())
+        startup.turn(True)
+        self.assertTrue(startup.is_on())
+
+    @unittest.skipUnless(os.name == "nt", "Windows only")
+    def test_it_follows_offload_when_the_folder_moves_but_never_turns_itself_on(self):
+        import winreg
+        startup.repair()
+        self.assertFalse(startup.is_on())
+        self.write(startup.RUN, r'"C:\gone\offload.exe" --hidden', winreg.REG_SZ)
+        startup.repair()
+        self.assertEqual(startup._read(startup.RUN), startup.command())
+
+    def test_a_hidden_start_opens_no_window_and_leaves_a_running_one_alone(self):
+        fake = FakeWebview()
+        tray = types.SimpleNamespace(MenuItem=mock.Mock(), Menu=mock.Mock(), Icon=mock.Mock())
+        with mock.patch.dict(sys.modules, {"webview": fake, "pystray": tray}):
+            self.assertEqual(desktop.run(self.app, 8836, hidden=True), 0)
+            self.assertTrue(fake.options["hidden"])
+            held = single.claim()
+            self.addCleanup(held.release)
+            with mock.patch.object(single, "_wake") as wake:
+                self.assertEqual(desktop.run(self.fail, 8836, hidden=True), 0)
+            wake.assert_not_called()
+
+    def test_without_a_tray_a_hidden_start_still_shows_the_window(self):
+        fake = FakeWebview()
+        with mock.patch.dict(sys.modules, {"webview": fake, "pystray": None}):
+            desktop.run(self.app, 8837, hidden=True)
+        self.assertFalse(fake.options["hidden"])
 
 
 class TrayTests(Base):

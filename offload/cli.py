@@ -162,7 +162,7 @@ def cmd_app(args) -> int:
     from .app import App
 
     cfg = _load(args)
-    return desktop.run(lambda: App(cfg), args.port or cfg.port)
+    return desktop.run(lambda: App(cfg), args.port or cfg.port, hidden=args.hidden)
 
 
 def cmd_demo(args) -> int:
@@ -215,6 +215,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     a = sub.add_parser("app", help="Open the dashboard in its own window instead of the browser")
     a.add_argument("--port", type=int)
+    a.add_argument("--hidden", action="store_true", help="Start by the clock, without opening the window")
+    a.add_argument("--config", default=argparse.SUPPRESS, help=argparse.SUPPRESS)  # also after "app", for offload-app
     a.set_defaults(func=cmd_app)
 
     m = sub.add_parser("demo", help="Try offload with a fake SD card, no card reader needed")

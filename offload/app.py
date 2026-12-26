@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import config as config_mod
 from . import cards as cards_mod
-from . import fakecard, gdrive, qr, thumbs
+from . import fakecard, gdrive, qr, startup, thumbs
 from .cards import Card, CardWatcher
 from .config import Config, Destination
 from .history import JsonLog
@@ -83,6 +83,15 @@ class App:
         self.desktop = False  # True when offload runs in its own window, not a browser
         self.show_window = None  # brings that window to the front
         self.on_finished = []  # functions to call with each job that stops
+
+    def startup_allowed(self) -> bool:
+        """"Start with Windows" is for the app window with real cards, not a browser tab or the demo."""
+        return self.desktop and self.demo_dir is None and startup.supported()
+
+    def set_startup(self, on: bool) -> None:
+        if not self.startup_allowed():
+            raise ValueError("Only the offload app on Windows can do that.")
+        startup.turn(on, self.cfg.path)
 
     def log(self, text: str, level: str = "info", card: Card | None = None) -> None:
         """Add a line to the activity feed. level: info, ok, warn or error."""
@@ -432,6 +441,7 @@ class App:
             "drive": self.drive_info(),
             "shares": self.shares.snapshot(),
             "desktop": self.desktop,
+            "startup": startup.is_on() if self.startup_allowed() else None,  # None: not offered here
             "time": now,
         }
 

@@ -5,6 +5,7 @@ import { refresh } from "./shell.js";
 import { pref, setPref } from "./celebrate.js";
 import { confirmBox } from "./dialogs.js";
 import { pickFolder } from "./picker.js";
+import { toast } from "./toasts.js";
 
 let draft = null; // the settings being edited
 let saved = null; // the settings as last saved, to tell what changed
@@ -63,7 +64,7 @@ export function render(store) {
       ${drivesSection(s)}
       ${sections.map((fn) => fn(draft, s)).join("")}
       ${driveSection(s)}
-      ${automationSection()}
+      ${automationSection(s)}
       ${alertsSection(s)}
     </div>
     ${saveBar()}`);
@@ -202,9 +203,10 @@ onAction("drive-disconnect", async () => {
 });
 
 // ----- automation and alerts -----------------------------------------------------------------------
-function automationSection() {
+function automationSection(s) {
   return `<section class="panel set-section" aria-labelledby="h-auto">
     <div class="sec-head"><span class="sec-icon">${icon("zap")}</span><div><h2 id="h-auto">Automation</h2><p>What offload does on its own.</p></div></div>
+    ${s.startup == null ? "" : toggleRow("startup", "Start with Windows", "Waits by the clock when you sign in, ready for a card. The window stays closed.", s.startup, "startup")}
     ${toggleRow("auto_start", "Start copying when a card is plugged in", "Otherwise, click Offload now on the dashboard.", draft.auto_start)}
     ${toggleRow("auto_eject", "Eject the card when it's safe to format", "Then it can be pulled out right away.", draft.auto_eject)}
     ${toggleRow("sound", "Play a chime when a card is done", current.state.desktop ? "Only in this app." : "Only in this browser.", pref("sound"), "pref")}
@@ -257,6 +259,13 @@ onInput("drive-path", (el) => {
 onInput("drive-on", (el) => { const d = byId(el.dataset.id); if (d) d.enabled = el.checked; redraw(); });
 onInput("setting", (el) => { draft[el.dataset.name] = el.checked; redraw(); });
 onInput("setting-text", (el) => { draft[el.dataset.name] = el.value; notice = ""; redraw(); });
+// Windows keeps this one, so it changes right away instead of waiting for Save.
+onInput("startup", async (el) => {
+  const res = await post("/api/startup", { on: el.checked });
+  if (!res.ok) toast(res.error || "Couldn't change that.", "error");
+  await refresh();
+  el.checked = !!current.state.startup; // show what Windows really has, also after an error
+});
 onInput("pref", (el) => { setPref(el.dataset.name, el.checked); redraw(); });
 
 /** Add a drive to the draft (used by "Add a backup drive" and the folder picker). */

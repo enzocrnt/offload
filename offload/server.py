@@ -178,6 +178,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": True, "status": app.check(str(body.get("card_id")))})
             elif route == "/api/settings":
                 self._json({"ok": True, "settings": app.update_settings(body)})
+            elif route == "/api/startup":
+                app.set_startup(body.get("on") is True)
+                self._json({"ok": True})
             elif route == "/api/preview-name":
                 self._json({"ok": True, "path": app.preview_name(body)})
             elif route == "/api/notify-test":

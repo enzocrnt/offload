@@ -14,7 +14,7 @@ import threading
 import webbrowser
 from typing import Callable
 
-from . import single
+from . import single, startup
 from .app import App
 from .paths import home
 from .server import WEB, bind
@@ -129,12 +129,13 @@ class Desktop:
         self._asking = threading.Lock()
 
     # ----- the window -------------------------------------------------------------------
-    def open(self, url: str) -> None:
-        """Show the window and stay here until offload quits."""
+    def open(self, url: str, hidden: bool = False) -> None:
+        """Show the window (or only the tray icon) and stay here until offload quits."""
         width, height = self.remembered.size
         self.window = self.webview.create_window(
             TITLE, url, width=width, height=height, min_size=MIN_SIZE,
-            background_color="#090B10", text_select=True, maximized=bool(self.remembered.data.get("maximized")))
+            background_color="#090B10", text_select=True, maximized=bool(self.remembered.data.get("maximized")),
+            hidden=hidden and bool(self.pystray))  # without a tray icon there'd be no way to open it
         if self.remembered.data.get("maximized"):
             self.shape = "maximized"
         self.window.events.closing += self.closing
@@ -219,9 +220,10 @@ class Desktop:
             self._asking.release()
 
 
-def run(make_app: Callable[[], App], port: int = 8765) -> int:
+def run(make_app: Callable[[], App], port: int = 8765, hidden: bool = False) -> int:
     """Show the dashboard in a window. Returns when offload quits. The app is made once this
-    is the only offload, so it never reads files that another one is still writing."""
+    is the only offload, so it never reads files that another one is still writing.
+    `hidden` starts it by the clock, without the window."""
     try:
         import webview
     except ImportError:
@@ -236,7 +238,12 @@ def run(make_app: Callable[[], App], port: int = 8765) -> int:
         pystray = None
 
     _own_taskbar_button()
-    claim, other = single.claim_or_wake()
+    if hidden:  # nobody asked to see it, so don't wake one that's already running
+        claim, other = single.claim(), None
+        if claim is None:
+            return 0
+    else:
+        claim, other = single.claim_or_wake()
     if claim is None:
         if other is None:
             _say(single.STUCK)
@@ -248,10 +255,12 @@ def run(make_app: Callable[[], App], port: int = 8765) -> int:
     server, url = bind(app, port)
     claim.tell(app.port)
     app.desktop = True
+    if app.startup_allowed():
+        startup.repair(app.cfg.path)
     app.start()
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.3}, daemon=True).start()
     try:
-        Desktop(app, webview, pystray).open(url)
+        Desktop(app, webview, pystray).open(url, hidden)
     finally:
         server.shutdown()
         server.server_close()

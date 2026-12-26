@@ -11,7 +11,7 @@ for real, commits it, and adds a note at the bottom.
 - [x] 4. Opening it twice brings back the first window instead of starting a second offload.
 - [x] 5. Google sign-in opens the normal browser, then the app shows it's connected.
 - [x] 6. The layout works at small window sizes.
-- [ ] 7. "Start with Windows" in Settings, off by default.
+- [x] 7. "Start with Windows" in Settings, off by default.
 - [ ] 8. PyInstaller builds offload.exe, and it opens and backs up the demo card.
 - [ ] 9. `python -m offload` still works in the browser, and the core still needs no extra packages.
 - [ ] 10. New code has tests, and the README and changelog are updated.
@@ -73,3 +73,12 @@ was stuck to the bottom of the page instead of the window, because an animation 
 `animation-fill-mode: backwards` fixes it. Two traps when testing: `style.css` is stored with Windows line
 endings, so scripts must keep them, and asking the page for an element instead of true/false looks like
 a freeze.
+
+**Round 7: Start with Windows.** The switch writes one line to the registry's "Run" list for this user
+(`offload/startup.py`), so it needs no administrator and no extra packages. That line starts offload with
+`--hidden`: only the tray icon, no window. Task Manager keeps its own note when someone turns an app off
+there, so the switch reads that too instead of claiming it's on. Windows starts programs from its own
+folder, so the line has to find offload from anywhere: `offload/start.pyw` does that, and double-clicking
+it opens the app. The switch isn't shown in the browser or in the demo. The tests and the real try-out
+used a separate registry key, never the real Run list. Trap when testing: killing offload can leave
+Edge's processes behind for a while, and the next test run then talks to those.

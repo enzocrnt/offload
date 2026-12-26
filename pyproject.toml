@@ -39,4 +39,4 @@ offload-app = "offload.desktop:main"
 packages = ["offload"]
 
 [tool.setuptools.package-data]
-offload = ["web/*", "web/js/*", "web/brand/*"]
+offload = ["start.pyw", "web/*", "web/js/*", "web/brand/*"]
