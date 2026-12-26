@@ -21,7 +21,7 @@ def main() -> int:
     shutil.copytree(SITE, OUT)
     shutil.copytree(WEB / "brand", OUT / "brand")
     (OUT / "img").mkdir()
-    for shot in ("safe-to-format.jpg", "copying.jpg"):
+    for shot in ("safe-to-format.jpg", "copying.jpg", "logs.jpg"):
         shutil.copy2(ROOT / "docs" / shot, OUT / "img" / shot)
 
     demo = OUT / "demo"

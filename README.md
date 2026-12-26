@@ -64,6 +64,8 @@ You can also save your drives from the terminal: `python -m offload init --dest 
 
 ## Use it as an app
 
+![The offload app showing past backups on its Logs page](docs/logs.jpg)
+
 On Windows, offload can run in its own window instead of a browser tab, with an icon to open it. Install it with the `app` extra, then make the icon:
 
 ```

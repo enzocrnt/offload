@@ -6,7 +6,7 @@
   <title>offload · plug in the SD card and walk away</title>
   <meta name="description" content="Free and open source. offload copies every photo and clip from your SD card, checks every copy, tells you when the card is safe to format, and shares the shoot to Google Drive with a link.">
   <meta property="og:title" content="offload · plug in the SD card and walk away">
-  <meta property="og:description" content="Verified backups of your camera cards to two drives, then a 'safe to format' ping. Free, open source, runs on your own computer.">
+  <meta property="og:description" content="Verified backups of your camera cards to two drives, then a 'safe to format' ping. A free, open source app that runs on your own computer.">
   <meta property="og:image" content="img/safe-to-format.jpg">
   <link rel="icon" href="brand/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site.css">
@@ -16,6 +16,7 @@
     <a class="brand" href="./" aria-label="offload home"><img src="brand/logo.svg" alt="" width="30" height="30"><span>offload</span></a>
     <nav>
       <a href="#how">How it works</a>
+      <a href="#app">The app</a>
       <a href="#install">Install</a>
       <a href="https://github.com/enzocrnt/offload" class="gh">GitHub</a>
     </nav>
@@ -32,9 +33,9 @@
         <a class="btn primary" href="demo/">Try the online demo</a>
         <a class="btn" href="#install">Install it, free</a>
       </div>
-      <p class="small">Windows, macOS and Linux · open source (MIT) · nothing leaves your computer unless you share it</p>
+      <p class="small">An app on Windows, in your browser on macOS and Linux · open source (MIT) · nothing leaves your computer unless you share it</p>
       <figure class="shot">
-        <img src="img/safe-to-format.jpg" alt="The offload dashboard showing a card that is safe to format" width="1440" height="900">
+        <img src="img/safe-to-format.jpg" alt="The offload app showing a demo card that is safe to format" width="1582" height="1066">
       </figure>
     </section>
 
@@ -67,7 +68,25 @@
           <p>Lost Wi-Fi, a restart or an unplugged backup drive just pauses the upload. It carries on where it stopped, and every file is checked against Google's copy.</p></article>
       </div>
       <figure class="shot small-shot">
-        <img src="img/copying.jpg" alt="offload copying a card, with a live preview of each photo" width="1440" height="900" loading="lazy">
+        <img src="img/copying.jpg" alt="offload copying a card, with a live preview of each photo" width="1582" height="1066" loading="lazy">
+      </figure>
+    </section>
+
+    <section id="app" class="features">
+      <h2>On Windows, it's an app</h2>
+      <p class="under">Its own window, its own icon, no terminal. Open it once and it waits for your next card.</p>
+      <div class="grid four">
+        <article><h3>Close it, it keeps watching</h3>
+          <p>The window hides next to the clock. Plug in a card and the backup starts anyway.</p></article>
+        <article><h3>Starts with Windows</h3>
+          <p>A switch in Settings, off by default. offload waits quietly after you sign in.</p></article>
+        <article><h3>Quits carefully</h3>
+          <p>If a copy or upload is still running, it asks before closing.</p></article>
+        <article><h3>Remembers every card</h3>
+          <p>Logs keeps past backups: where each copy went, how fast, and anything that went wrong.</p></article>
+      </div>
+      <figure class="shot small-shot">
+        <img src="img/logs.jpg" alt="The Logs page in the offload app, listing three demo backups that are safe to format" width="1582" height="560" loading="lazy">
       </figure>
     </section>
 
@@ -82,14 +101,16 @@
           <span data-show="win">In the installer, tick <i>Add python.exe to PATH</i> before clicking Install.</span>
           <span data-show="unix" hidden>Most Macs and Linux computers can use the version from python.org or their package manager.</span></li>
         <li><b>Install offload</b> in <span data-show="win">PowerShell</span><span data-show="unix" hidden>Terminal</span>:
-          <div class="cmd"><code data-win='python -m pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"'
-            data-unix='python3 -m pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"'>python -m pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"</code><button data-copy>Copy</button></div></li>
+          <div class="cmd"><code data-win='python -m pip install "offload[app] @ git+https://github.com/enzocrnt/offload"'
+            data-unix='python3 -m pip install "offload[previews] @ git+https://github.com/enzocrnt/offload"'>python -m pip install "offload[app] @ git+https://github.com/enzocrnt/offload"</code><button data-copy>Copy</button></div></li>
+        <li data-show="win"><b>Make the icon.</b> This puts offload on your desktop and in the Start menu:
+          <div class="cmd"><code>python -m offload shortcut</code><button data-copy>Copy</button></div></li>
         <li><b>Try it with a fake card</b>, no card reader needed:
-          <div class="cmd"><code data-win="python -m offload demo" data-unix="python3 -m offload demo">python -m offload demo</code><button data-copy>Copy</button></div>
+          <div class="cmd"><code data-win="python -m offload demo --app" data-unix="python3 -m offload demo">python -m offload demo --app</code><button data-copy>Copy</button></div>
           <span class="hint">It makes a <code>demo</code> folder wherever your terminal is, so you can delete it after.</span></li>
-        <li><b>Use it with your cards:</b> start it, pick where your photos go, and plug in a card.
-          <div class="cmd"><code data-win="python -m offload" data-unix="python3 -m offload">python -m offload</code><button data-copy>Copy</button></div>
-          <span class="hint">Says Python isn't found? Reinstall Python with <i>Add python.exe to PATH</i> ticked, or use <code>py</code> instead of <code>python</code> on Windows.</span></li>
+        <li><b>Use it with your cards:</b> <span data-show="win">double-click the offload icon</span><span data-show="unix" hidden>start it</span>, pick where your photos go, and plug in a card.
+          <div class="cmd" data-show="unix" hidden><code>python3 -m offload</code><button data-copy>Copy</button></div>
+          <span class="hint" data-show="win">Says Python isn't found? Reinstall Python with <i>Add python.exe to PATH</i> ticked, or use <code>py</code> instead of <code>python</code>. Prefer your browser? <code>python -m offload</code> opens the same dashboard there.</span></li>
       </ol>
       <p class="note">offload runs entirely on your computer. Your photos only leave it when you share a shoot to Google Drive,
         and then offload can only see the folders it made. The dashboard only listens on <code>127.0.0.1</code>, so other devices and websites can't reach it.</p>
