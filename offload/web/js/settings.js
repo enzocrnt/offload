@@ -64,7 +64,7 @@ export function render(store) {
       ${sections.map((fn) => fn(draft, s)).join("")}
       ${driveSection(s)}
       ${automationSection()}
-      ${alertsSection()}
+      ${alertsSection(s)}
     </div>
     ${saveBar()}`);
   const nav = $('.nav a[data-page="settings"]');
@@ -212,15 +212,15 @@ function automationSection() {
   </section>`;
 }
 
-function alertsSection() {
+function alertsSection(s) {
   const can = "Notification" in window;
   const perm = can ? Notification.permission : "unsupported";
-  const desktop = perm === "granted" ? `<span class="chip ok">${icon("check")}On</span>`
+  const desktop = s.desktop || perm === "granted" ? `<span class="chip ok">${icon("check")}On</span>`
     : perm === "denied" ? `<span class="chip warn">Blocked in this browser's site settings</span>`
     : perm === "default" ? `<button class="btn small outline" data-action="desktop-alerts">${icon("bell")}Turn on</button>` : `<span class="chip">Not available</span>`;
   return `<section class="panel set-section" aria-labelledby="h-alerts">
     <div class="sec-head"><span class="sec-icon">${icon("bell")}</span><div><h2 id="h-alerts">Alerts</h2><p>Know when a card is done without watching the screen.</p></div></div>
-    <div class="set-row"><div><b>Desktop alerts</b><p>A notification when a card finishes while this tab is in the background.</p></div>${desktop}</div>
+    <div class="set-row"><div><b>Desktop alerts</b><p>A notification when a card finishes while ${s.desktop ? "you're using something else" : "this tab is in the background"}.</p></div>${desktop}</div>
     <div class="set-row stack"><div><b>Phone alerts</b><p>Get a push notification with the free <a href="https://ntfy.sh" target="_blank" rel="noopener noreferrer">ntfy</a> app:
       subscribe to a topic name only you know, and enter the same name here.</p></div>
       <div class="ntfy"><input class="input mono" value="${esc(draft.ntfy_topic)}" data-input="setting-text" data-name="ntfy_topic" placeholder="my-camera-offload-7f3k" maxlength="64" spellcheck="false" aria-label="ntfy topic">

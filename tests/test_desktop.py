@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import types
 import unittest
 import urllib.request
@@ -26,6 +27,23 @@ class Event:
         return [fn() for fn in self.handlers]
 
 
+class FakeWindow:
+    def __init__(self):
+        self.width, self.height = 1000, 700
+        self.events = types.SimpleNamespace(**{n: Event() for n in ("closing", "minimized", "restored", "maximized")})
+        self.did = []  # what was asked of the window, in order
+        self.answer = True  # the button pressed in "Quit offload?"
+
+    def create_confirmation_dialog(self, title, message):
+        self.did.append(message)
+        return self.answer
+
+    def __getattr__(self, name):
+        if name in ("show", "hide", "restore", "destroy"):
+            return lambda: self.did.append(name)
+        raise AttributeError(name)
+
+
 class FakeWebview(types.ModuleType):
     """Stands in for pywebview: start() runs `during` and then the window is closed."""
 
@@ -36,7 +54,7 @@ class FakeWebview(types.ModuleType):
 
     def create_window(self, title, url, **options):
         self.options = {"title": title, "url": url, **options}
-        self.window = types.SimpleNamespace(width=1000, height=700, events=types.SimpleNamespace(closing=Event()))
+        self.window = FakeWindow()
         return self.window
 
     def start(self, **options):
@@ -44,7 +62,7 @@ class FakeWebview(types.ModuleType):
         self.window.events.closing.fire()
 
 
-class DesktopTests(unittest.TestCase):
+class Base(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(tmp.cleanup)
@@ -59,6 +77,8 @@ class DesktopTests(unittest.TestCase):
         self.addCleanup(app.watcher.stop)
         return app
 
+
+class DesktopTests(Base):
     def test_window_shows_the_dashboard_and_the_server_stops_with_it(self):
         seen = {}
 
@@ -67,7 +87,7 @@ class DesktopTests(unittest.TestCase):
                 seen["state"] = json.load(r)
 
         fake = FakeWebview(during)
-        with mock.patch.dict(sys.modules, {"webview": fake}):
+        with mock.patch.dict(sys.modules, {"webview": fake, "pystray": None}):
             self.assertEqual(desktop.run(self.app(), 8830), 0)
         self.assertIn("cards", seen["state"])
         self.assertEqual((fake.options["width"], fake.options["height"]), desktop.SIZE)
@@ -76,21 +96,96 @@ class DesktopTests(unittest.TestCase):
 
     def test_window_size_is_remembered(self):
         fake = FakeWebview()
-        with mock.patch.dict(sys.modules, {"webview": fake}):
+        with mock.patch.dict(sys.modules, {"webview": fake, "pystray": None}):
             desktop.run(self.app(), 8830)
-        self.assertEqual(desktop._saved_size(), (1000, 700))
+        self.assertEqual(desktop.Remembered().size, (1000, 700))
 
     def test_a_silly_saved_size_is_ignored(self):
         file = self.home / "window.json"
         file.write_text('{"width": 5, "height": 5}', encoding="utf-8")
-        self.assertEqual(desktop._saved_size(), desktop.MIN_SIZE)
+        self.assertEqual(desktop.Remembered().size, desktop.MIN_SIZE)
         file.write_text("not json", encoding="utf-8")
-        self.assertEqual(desktop._saved_size(), desktop.SIZE)
+        self.assertEqual(desktop.Remembered().size, desktop.SIZE)
 
     def test_without_the_extra_packages_it_says_what_to_install(self):
         with mock.patch.dict(sys.modules, {"webview": None}), mock.patch("sys.stderr") as err:
             self.assertEqual(desktop.run(self.app(), 8830), 1)
         self.assertIn("offload[app]", "".join(c.args[0] for c in err.write.call_args_list))
+
+
+class TrayTests(Base):
+    def setUp(self):
+        super().setUp()
+        for name in ("_in_front", "_windows_is_closing"):
+            p = mock.patch.object(desktop, name, return_value=False)
+            setattr(self, name, p.start())
+            self.addCleanup(p.stop)
+        self.d = desktop.Desktop(self.app(), None)
+        self.d.window = self.window = FakeWindow()
+        self.d.tray = self.tray = mock.Mock()
+
+    def job(self, state):
+        return types.SimpleNamespace(state=state, message="24 files", card=types.SimpleNamespace(label="EOS"))
+
+    def close(self):
+        threads = []
+        real = threading.Thread
+        with mock.patch.object(desktop.threading, "Thread", lambda **k: threads.append(real(**k)) or threads[-1]):
+            kept = self.d.closing()
+        [t.join(5) for t in threads]
+        return kept
+
+    def test_closing_hides_and_explains_once(self):
+        self.assertIs(self.close(), False)
+        self.assertIs(self.close(), False)
+        self.assertEqual(self.window.did, ["hide", "hide"])
+        self.assertEqual(self.tray.notify.call_count, 1)
+
+    def test_closing_really_closes_without_a_tray_or_when_windows_shuts_down(self):
+        self._windows_is_closing.return_value = True
+        self.assertIsNone(self.close())
+        self._windows_is_closing.return_value = False
+        self.d.tray = None
+        self.assertIsNone(self.close())
+        self.assertEqual(self.window.did, [])
+
+    def test_quit_when_nothing_is_running_does_not_ask(self):
+        self.assertTrue(self.d.quit())
+        self.assertEqual(self.window.did, ["destroy"])
+        self.assertIsNone(self.close())  # and the window may close now
+
+    def test_quit_asks_while_copying(self):
+        job = mock.Mock(state="copying")
+        job.card.label = "EOS"
+        self.d.app.jobs.append(job)
+        self.window.answer = False
+        self.assertFalse(self.d.quit())
+        self.assertIn("copying EOS", self.window.did[1])
+        job.cancel.assert_not_called()
+        self.window.answer = True
+        self.assertTrue(self.d.quit())
+        job.cancel.assert_called_once()
+        self.assertEqual(self.window.did[-1], "destroy")
+
+    def test_quit_asks_while_uploading_but_not_while_waiting_for_a_drive(self):
+        shares = self.d.app.shares
+        with mock.patch.object(shares, "snapshot", return_value=[{"name": "Beach", "state": "waiting"}]):
+            self.assertEqual(self.d.app.busy(), [])
+        with mock.patch.object(shares, "snapshot", return_value=[{"name": "Beach", "state": "uploading"}]):
+            self.assertEqual(self.d.app.busy(), ["uploading Beach to Google Drive"])
+
+    def test_alerts_only_when_the_window_is_not_in_front(self):
+        self.d.finished(self.job("done"))
+        self.assertIn("safe to format", self.tray.notify.call_args[0][1])
+        self._in_front.return_value = True
+        self.d.finished(self.job("done"))
+        self.assertEqual(self.tray.notify.call_count, 1)
+
+    def test_showing_only_restores_a_minimized_window(self):
+        self.d.show()
+        self.d.minimized = True
+        self.d.show()
+        self.assertEqual(self.window.did, ["show", "show", "restore"])
 
 
 if __name__ == "__main__":

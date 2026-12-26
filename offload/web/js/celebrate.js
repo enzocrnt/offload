@@ -1,7 +1,7 @@
 // When a card finishes: a chime and confetti when it's safe, a lower tone when it isn't,
 // and a desktop notification if this tab is in the background.
 import { $, reducedMotion } from "./util.js";
-import { onJobFinished } from "./shell.js";
+import { onJobFinished, store } from "./shell.js";
 
 // ----- preferences kept in this browser -------------------------------------------------------
 const PREFS = { sound: true, confetti: true };
@@ -104,7 +104,7 @@ onJobFinished((j) => {
   } else if (j.state === "partial" || j.state === "failed") {
     playProblem();
   }
-  if (document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted") {
+  if (!store.state.desktop && document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted") {
     const title = safe ? `${j.card_label} is safe to format` : j.state === "partial" ? `${j.card_label} isn't safe to format yet`
       : j.state === "failed" ? `Couldn't finish copying ${j.card_label}` : `Stopped copying ${j.card_label}`;
     new Notification(title, { body: j.message, icon: "/static/brand/logo.svg", tag: j.id });

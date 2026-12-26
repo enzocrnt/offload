@@ -6,6 +6,7 @@ import platform
 import queue
 import re
 import shutil
+import sys
 import threading
 import time
 from pathlib import Path
@@ -79,6 +80,8 @@ class App:
         else:
             self.drive = gdrive.Drive(home() / "google.json", *self._google_key(cfg))
         self.shares = Shares(self, self.drive)
+        self.desktop = False  # True when offload runs in its own window, not a browser
+        self.on_finished = []  # functions to call with each job that stops
 
     def log(self, text: str, level: str = "info", card: Card | None = None) -> None:
         """Add a line to the activity feed. level: info, ok, warn or error."""
@@ -218,6 +221,28 @@ class App:
             if entry and entry["present"] and job.status is None:
                 self.check(job.card.id)
 
+    def busy(self) -> list[str]:
+        """What would be interrupted by quitting now, in words. Empty when it's fine to quit."""
+        with self.lock:
+            copying = [j.card.label for j in self.jobs if j.state in ACTIVE]
+        out = [f"copying {_names(copying)}"] if copying else []
+        sending = [s["name"] for s in self.shares.snapshot() if s["state"] in ("queued", "uploading")]
+        if sending:
+            out.append(f"uploading {_names(sending)} to Google Drive")
+        return out
+
+    def stop_copying(self, timeout: float = 10) -> bool:
+        """Stop every copy and wait until its half-copied file is cleaned up."""
+        with self.lock:
+            for job in self.jobs:
+                if job.state in ACTIVE:
+                    job.cancel()
+        end = time.monotonic() + timeout
+        if not self.files_lock.acquire(timeout=max(0, end - time.monotonic())):
+            return False
+        self.files_lock.release()
+        return True
+
     def eject(self, card_id: str) -> str | None:
         """Eject a card. Returns a problem to show, or None when it can be pulled out."""
         with self.lock:
@@ -323,6 +348,11 @@ class App:
         record["cover"] = photos[-1] if photos else None
         record["safe"] = bool(s["status"] and s["status"]["safe"])
         self.history.add(record)
+        for fn in self.on_finished:
+            try:
+                fn(job)
+            except Exception as e:  # an alert that fails must not stop the backups
+                print(f"[offload] alert failed: {e}", file=sys.stderr)
         copied = s["files_done"] - s["files_failed"]
         if self.cfg.share_auto and s["state"] in ("done", "partial") and copied and s["open_path"]:
             if not self.drive.connected:
@@ -400,6 +430,7 @@ class App:
             "demo": self._demo_state(),
             "drive": self.drive_info(),
             "shares": self.shares.snapshot(),
+            "desktop": self.desktop,
             "time": now,
         }
 

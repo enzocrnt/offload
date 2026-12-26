@@ -1,10 +1,14 @@
 """offload in its own window: the same dashboard and server, without a browser or a console.
 
+Closing the window hides it by the clock (the "system tray"), where offload keeps watching
+for cards. Quit is in the tray icon's right-click menu.
+
 Needs the "app" extra: pip install "offload[app]". Everything else works without it.
 """
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 
@@ -18,46 +22,176 @@ MIN_SIZE = (420, 560)
 MISSING = 'The app window needs a few extra packages: pip install "offload[app]"'
 
 
-def _saved_size() -> tuple[int, int]:
-    """The size the window had last time, if it still makes sense."""
-    try:
-        data = json.loads((home() / "window.json").read_text(encoding="utf-8"))
-        w, h = int(data["width"]), int(data["height"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return SIZE
-    return max(MIN_SIZE[0], min(w, 7680)), max(MIN_SIZE[1], min(h, 4320))
+class Remembered:
+    """Small things the window keeps between runs: its size, and tips already shown."""
+
+    def __init__(self) -> None:
+        self.path = home() / "window.json"
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        self.data = data if isinstance(data, dict) else {}
+
+    @property
+    def size(self) -> tuple[int, int]:
+        """The size the window had last time, if it still makes sense."""
+        try:
+            w, h = int(self.data["width"]), int(self.data["height"])
+        except (KeyError, TypeError, ValueError):
+            return SIZE
+        return max(MIN_SIZE[0], min(w, 7680)), max(MIN_SIZE[1], min(h, 4320))
+
+    def save(self, **changes) -> None:
+        self.data.update(changes)
+        try:
+            self.path.write_text(json.dumps(self.data), encoding="utf-8")
+        except OSError:
+            pass  # only preferences
 
 
-def _save_size(width: int, height: int) -> None:
-    try:
-        (home() / "window.json").write_text(json.dumps({"width": width, "height": height}), encoding="utf-8")
-    except OSError:
-        pass  # only a preference
+def _tray_image():
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGBA", (64, 64))
+    ImageDraw.Draw(img).rounded_rectangle((2, 2, 61, 61), 15, fill="#2C5AF0")
+    return img
+
+
+def _windows_is_closing() -> bool:
+    """True while Windows shuts down or signs out: then the window must close, not hide."""
+    if os.name != "nt":
+        return False
+    import ctypes
+    return bool(ctypes.windll.user32.GetSystemMetrics(0x2000))  # SM_SHUTTINGDOWN
+
+
+def _in_front() -> bool:
+    """Is the user looking at one of offload's windows right now?"""
+    if os.name != "nt":
+        return False
+    import ctypes
+    from ctypes import wintypes
+    pid = wintypes.DWORD()
+    user32 = ctypes.windll.user32
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.GetWindowThreadProcessId(wintypes.HWND(user32.GetForegroundWindow()), ctypes.byref(pid))
+    return pid.value == os.getpid()
+
+
+class Desktop:
+    """The window, the tray icon, and what closing and quitting mean."""
+
+    def __init__(self, app: App, webview, pystray=None) -> None:
+        self.app, self.webview, self.pystray = app, webview, pystray
+        self.remembered = Remembered()
+        self.window = None
+        self.tray = None
+        self.quitting = False
+        self.minimized = False
+        self._asking = threading.Lock()
+
+    # ----- the window -------------------------------------------------------------------
+    def open(self, url: str) -> None:
+        """Show the window and stay here until offload quits."""
+        width, height = self.remembered.size
+        self.window = self.webview.create_window(
+            TITLE, url, width=width, height=height, min_size=MIN_SIZE,
+            background_color="#090B10", text_select=True)
+        self.window.events.closing += self.closing
+        self.window.events.minimized += lambda: setattr(self, "minimized", True)
+        self.window.events.restored += lambda: setattr(self, "minimized", False)
+        self.window.events.maximized += lambda: setattr(self, "minimized", False)
+        if self.pystray:
+            self._start_tray()
+        self.app.on_finished.append(self.finished)
+        try:
+            # Keep the page's own storage between runs, in offload's folder.
+            self.webview.start(private_mode=False, storage_path=str(home() / "webview"))
+        finally:
+            if self.tray:
+                self.tray.stop()
+
+    def show(self) -> None:
+        self.window.show()
+        if self.minimized:  # only then: restoring would also shrink a maximized window
+            self.window.restore()
+
+    def closing(self) -> bool | None:
+        """The window's X: hide it, unless offload is quitting. Returning False keeps it open."""
+        self.remembered.save(width=self.window.width, height=self.window.height)
+        if self.quitting or not self.tray or _windows_is_closing():
+            return None
+        # The window waits for this function, so hiding it has to happen just after.
+        threading.Thread(target=self._hide, daemon=True).start()
+        return False
+
+    def _hide(self) -> None:
+        self.window.hide()
+        if not self.remembered.data.get("tray_tip"):
+            self.remembered.save(tray_tip=True)
+            self.notify("offload is still running", "It keeps watching for cards. Right-click this icon to quit.")
+
+    # ----- the tray icon ----------------------------------------------------------------
+    def _start_tray(self) -> None:
+        item = self.pystray.MenuItem
+        self.tray = self.pystray.Icon("offload", _tray_image(), TITLE, self.pystray.Menu(
+            item("Open offload", lambda: self.show(), default=True),
+            item("Quit", lambda: threading.Thread(target=self.quit, daemon=True).start()),
+        ))
+        self.tray.run_detached()
+
+    def notify(self, title: str, message: str) -> None:
+        if self.tray:
+            self.tray.notify(message[:250], title[:60])
+
+    def finished(self, job) -> None:
+        """A card is done: say so, unless the user is already looking at the window."""
+        label = job.card.label
+        title = {"done": f"{label} is safe to format", "partial": f"{label} isn't safe to format yet",
+                 "failed": f"Couldn't finish copying {label}"}.get(job.state)
+        if title and not self.quitting and not _in_front():
+            self.notify(title, job.message)
+
+    # ----- quitting ---------------------------------------------------------------------
+    def quit(self) -> bool:
+        """Quit offload, asking first if that would interrupt something. False if it stays open."""
+        if not self._asking.acquire(blocking=False):
+            return False  # already asking
+        try:
+            busy = self.app.busy()
+            if busy:
+                self.show()
+                if not self.window.create_confirmation_dialog(
+                        "Quit offload?", f"offload is still {' and '.join(busy)}.\n\n"
+                        "Finished files are kept, and the rest carries on the next time offload is open."):
+                    return False
+            self.quitting = True
+            self.app.stop_copying()
+            self.window.destroy()
+            return True
+        finally:
+            self._asking.release()
 
 
 def run(app: App, port: int = 8765) -> int:
-    """Show the dashboard in a window. Returns when the window is closed."""
+    """Show the dashboard in a window. Returns when offload quits."""
     try:
         import webview
     except ImportError:
         print(MISSING, file=sys.stderr)
         return 1
+    try:
+        import pystray
+    except Exception:  # not installed, or a Linux desktop without a tray: closing quits instead
+        pystray = None
 
     server, url = bind(app, port)
+    app.desktop = True
     app.start()
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.3}, daemon=True).start()
-
-    width, height = _saved_size()
-    window = webview.create_window(TITLE, url, width=width, height=height, min_size=MIN_SIZE,
-                                   background_color="#090B10", text_select=True)
-
-    def closing() -> None:
-        _save_size(window.width, window.height)
-
-    window.events.closing += closing
     try:
-        # Keep the page's own storage between runs, in offload's folder.
-        webview.start(private_mode=False, storage_path=str(home() / "webview"))
+        Desktop(app, webview, pystray).open(url)
     finally:
         server.shutdown()
         server.server_close()

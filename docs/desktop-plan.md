@@ -6,7 +6,7 @@ for real, commits it, and adds a note at the bottom.
 ## Done means
 
 - [x] 1. offload opens in its own window with the same dashboard and styling. No cmd window, no browser tab.
-- [ ] 2. A tray icon: closing the window hides it there and offload keeps watching for cards. Right-click has Open and Quit. Quit asks first if a copy or upload is running.
+- [x] 2. A tray icon: closing the window hides it there and offload keeps watching for cards. Right-click has Open and Quit. Quit asks first if a copy or upload is running.
 - [ ] 3. The logo is the icon for the app, window, taskbar and tray.
 - [ ] 4. Opening it twice brings back the first window instead of starting a second offload.
 - [ ] 5. Google sign-in opens the normal browser, then the app shows it's connected.
@@ -40,3 +40,9 @@ helps with item 5. `pythonw` (Python without a console) starts it with no cmd wi
 size is saved in normal (unscaled) pixels, so it survives screen scaling. Found on the way: the
 sidebar's Logs and About links have no page behind them, in the browser version too. That was there
 before this branch, so it isn't fixed here.
+
+**Round 2: the tray icon.** pywebview waits for the "closing" function, so the window has to be
+hidden from another thread just after it returns. When Windows shuts down the window must really
+close, or it would block the shutdown. Quitting stops the copy first and waits for its half-copied
+file to be cleaned up. The app sends its own alerts from the tray, so the page's browser alerts are
+off there. Testing tip: pystray makes two hidden windows and only the first one listens for clicks.

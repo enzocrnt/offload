@@ -139,7 +139,8 @@ function renderShell() {
   el.className = `watch ${cls}`;
   setHTML(el, `<span class="dot"></span><span style="flex:1;min-width:0">${text}${
     progress === null ? "" : `<div class="watch-bar"><i style="width:${progress}%"></i></div>`}</span>`);
-  $("#alertsBtn").hidden = !("Notification" in window) || Notification.permission !== "default";
+  // The app window sends its own alerts from the tray icon.
+  $("#alertsBtn").hidden = (s && s.desktop) || !("Notification" in window) || Notification.permission !== "default";
 }
 
 $("#alertsBtn").addEventListener("click", () => Notification.requestPermission().then(renderShell));
