@@ -1,0 +1,42 @@
+# offload as a Windows app: the plan
+
+Branch: `feat/desktop-app`. Each round does the next unticked item, runs all the tests, tries it
+for real, commits it, and adds a note at the bottom.
+
+## Done means
+
+- [x] 1. offload opens in its own window with the same dashboard and styling. No cmd window, no browser tab.
+- [ ] 2. A tray icon: closing the window hides it there and offload keeps watching for cards. Right-click has Open and Quit. Quit asks first if a copy or upload is running.
+- [ ] 3. The logo is the icon for the app, window, taskbar and tray.
+- [ ] 4. Opening it twice brings back the first window instead of starting a second offload.
+- [ ] 5. Google sign-in opens the normal browser, then the app shows it's connected.
+- [ ] 6. The layout works at small window sizes.
+- [ ] 7. "Start with Windows" in Settings, off by default.
+- [ ] 8. PyInstaller builds offload.exe, and it opens and backs up the demo card.
+- [ ] 9. `python -m offload` still works in the browser, and the core still needs no extra packages.
+- [ ] 10. New code has tests, and the README and changelog are updated.
+
+## Rules
+
+- No pushing, deploying or releasing.
+- Test only with a new demo folder and its own `OFFLOAD_HOME`. Never real settings, cards or photos, and never `demo/`.
+- One semantic commit per feature, under Enzo's name only.
+- Stop and ask if the same problem fails 3 times or a decision is needed.
+
+## How it fits together
+
+`offload/desktop.py` is a thin shell. It starts the same local server the browser version uses, then
+shows `http://127.0.0.1:<port>/` in a window. The dashboard, the server and the copying code don't
+know which one they're in.
+
+- **pywebview** makes the window. On Windows it uses WebView2, the Edge engine that comes with Windows 11.
+- **pystray** makes the tray icon.
+- **PyInstaller** packs Python, the code and those packages into `offload.exe`.
+
+## What each round taught us
+
+**Round 1: the window.** pywebview already sends `window.open` links to the normal browser, which
+helps with item 5. `pythonw` (Python without a console) starts it with no cmd window. The window's
+size is saved in normal (unscaled) pixels, so it survives screen scaling. Found on the way: the
+sidebar's Logs and About links have no page behind them, in the browser version too. That was there
+before this branch, so it isn't fixed here.

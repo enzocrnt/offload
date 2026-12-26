@@ -25,9 +25,15 @@ Homepage = "https://github.com/enzocrnt/offload"
 # Sharp previews of photos while they copy, and real images in the demo.
 previews = ["Pillow>=10"]
 demo = ["Pillow>=10"]
+# offload in its own window with a tray icon, instead of a browser tab.
+app = ["Pillow>=10", "pywebview>=6", "pystray>=0.19.5"]
 
 [project.scripts]
 offload = "offload.cli:main"
+
+[project.gui-scripts]
+# Windows starts this one without a console window.
+offload-app = "offload.desktop:main"
 
 [tool.setuptools]
 packages = ["offload"]

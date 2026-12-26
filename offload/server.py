@@ -257,7 +257,8 @@ class Server(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
-def serve(app: App, port: int = 8765, open_browser: bool = True) -> None:
+def bind(app: App, port: int = 8765) -> tuple[Server, str]:
+    """A server for this app on the first free port, and the address of its dashboard."""
     handler = type("BoundHandler", (Handler,), {"app": app})
     server = None
     for p in range(port, port + 10):
@@ -270,8 +271,12 @@ def serve(app: App, port: int = 8765, open_browser: bool = True) -> None:
     if server is None:
         raise SystemExit(f"Ports {port}-{port + 9} are busy. Try --port with another number.")
     app.port = port
+    return server, f"http://127.0.0.1:{port}/"
+
+
+def serve(app: App, port: int = 8765, open_browser: bool = True) -> None:
+    server, url = bind(app, port)
     app.start()
-    url = f"http://127.0.0.1:{port}/"
     print(f"offload is running at {url}  (Ctrl+C to stop)", flush=True)
     if open_browser:
         webbrowser.open(url)

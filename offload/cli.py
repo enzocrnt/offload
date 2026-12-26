@@ -157,6 +157,14 @@ def cmd_dashboard(args) -> int:
     return 0
 
 
+def cmd_app(args) -> int:
+    from . import desktop
+    from .app import App
+
+    cfg = _load(args)
+    return desktop.run(App(cfg), args.port or cfg.port)
+
+
 def cmd_demo(args) -> int:
     from .app import App
     from .fakecard import make_fake_card
@@ -183,7 +191,11 @@ def cmd_demo(args) -> int:
         )
         config_mod.save(cfg)
     _say(f"Demo files live in {base}")
-    serve(App(cfg, demo_dir=base), args.port or 8765, open_browser=not args.no_browser)
+    app = App(cfg, demo_dir=base)
+    if args.app:
+        from . import desktop
+        return desktop.run(app, args.port or 8765)
+    serve(app, args.port or 8765, open_browser=not args.no_browser)
     return 0
 
 
@@ -199,11 +211,16 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--watch", action="append", default=[], metavar="FOLDER", help="Also treat this folder like a card")
     d.set_defaults(func=cmd_dashboard)
 
+    a = sub.add_parser("app", help="Open the dashboard in its own window instead of the browser")
+    a.add_argument("--port", type=int)
+    a.set_defaults(func=cmd_app)
+
     m = sub.add_parser("demo", help="Try offload with a fake SD card, no card reader needed")
     m.add_argument("--dir", default="demo", help="Where to put the demo files (default: ./demo)")
     m.add_argument("--speed", type=float, default=24.0, help="Pretend the card reads at this many MB/s")
     m.add_argument("--port", type=int)
     m.add_argument("--no-browser", action="store_true")
+    m.add_argument("--app", action="store_true", help="Open the demo in its own window")
     m.set_defaults(func=cmd_demo)
 
     r = sub.add_parser("run", help="Offload a card or folder now, in the terminal")
