@@ -12,9 +12,10 @@ from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from html import escape
+from typing import Callable
 from urllib.parse import parse_qs, urlparse
 
-from . import browse, notify, thumbs
+from . import browse, notify, single, thumbs
 from .app import App
 from .gdrive import DriveError
 
@@ -185,6 +186,10 @@ class Handler(BaseHTTPRequestHandler):
                 cfg = replace(app.cfg, ntfy_topic=topic)
                 sent = notify.send(cfg, "offload is connected", "You'll get a message here when a card is safe to format.", ["camera"])
                 self._json({"ok": sent, "error": None if sent else "Couldn't reach ntfy. Check your internet connection."})
+            elif route == "/api/show":  # a second start of offload asks for this
+                if app.show_window:
+                    app.show_window()
+                self._json({"ok": True, "shown": bool(app.show_window)})
             elif route == "/api/open":
                 self._open(body)
             elif route == "/api/share":
@@ -274,8 +279,21 @@ def bind(app: App, port: int = 8765) -> tuple[Server, str]:
     return server, f"http://127.0.0.1:{port}/"
 
 
-def serve(app: App, port: int = 8765, open_browser: bool = True) -> None:
+def serve(make_app: Callable[[], App], port: int = 8765, open_browser: bool = True) -> None:
+    """Run offload for the browser. The app is made once this is the only offload, so it never
+    reads files that another one is still writing."""
+    claim, other = single.claim_or_wake()
+    if claim is None:
+        if other is None:
+            raise SystemExit(single.STUCK)
+        url = f"http://127.0.0.1:{other['port']}/"
+        print("offload is already running" + (" in its own window." if other["shown"] else f" at {url}"), flush=True)
+        if open_browser and not other["shown"]:
+            webbrowser.open(url)
+        return
+    app = make_app()
     server, url = bind(app, port)
+    claim.tell(app.port)
     app.start()
     print(f"offload is running at {url}  (Ctrl+C to stop)", flush=True)
     if open_browser:
@@ -286,3 +304,4 @@ def serve(app: App, port: int = 8765, open_browser: bool = True) -> None:
         print("\nStopping offload.")
     finally:
         server.server_close()
+        claim.release()

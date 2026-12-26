@@ -81,6 +81,7 @@ class App:
             self.drive = gdrive.Drive(home() / "google.json", *self._google_key(cfg))
         self.shares = Shares(self, self.drive)
         self.desktop = False  # True when offload runs in its own window, not a browser
+        self.show_window = None  # brings that window to the front
         self.on_finished = []  # functions to call with each job that stops
 
     def log(self, text: str, level: str = "info", card: Card | None = None) -> None:

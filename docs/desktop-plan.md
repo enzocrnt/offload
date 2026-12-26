@@ -8,7 +8,7 @@ for real, commits it, and adds a note at the bottom.
 - [x] 1. offload opens in its own window with the same dashboard and styling. No cmd window, no browser tab.
 - [x] 2. A tray icon: closing the window hides it there and offload keeps watching for cards. Right-click has Open and Quit. Quit asks first if a copy or upload is running.
 - [x] 3. The logo is the icon for the app, window, taskbar and tray.
-- [ ] 4. Opening it twice brings back the first window instead of starting a second offload.
+- [x] 4. Opening it twice brings back the first window instead of starting a second offload.
 - [ ] 5. Google sign-in opens the normal browser, then the app shows it's connected.
 - [ ] 6. The layout works at small window sizes.
 - [ ] 7. "Start with Windows" in Settings, off by default.
@@ -51,3 +51,9 @@ off there. Testing tip: pystray makes two hidden windows and only the first one 
 `offload.ico`. Windows groups taskbar buttons by an app ID, so without our own ID offload would sit
 under Python. The test also showed that a maximized window's size was saved as its normal size, so
 the window now remembers "maximized" separately.
+
+**Round 4: one at a time.** A locked file is better than a "running" flag because the system unlocks
+it even after a crash. The browser version uses the same lock, since an app and a browser copy would
+both back up the same card. The app object is made only after getting the lock, or it could load an
+upload list the first copy is still saving. pywebview's `on_top` changes the window from the wrong
+thread and froze it, so `_raise` asks Windows directly.

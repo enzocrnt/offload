@@ -10,7 +10,7 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from offload import desktop
+from offload import desktop, server, single
 from offload.app import App
 from offload.config import Config
 
@@ -32,6 +32,7 @@ class FakeWindow:
         self.width, self.height = 1000, 700
         self.events = types.SimpleNamespace(**{n: Event() for n in ("closing", "minimized", "restored", "maximized")})
         self.did = []  # what was asked of the window, in order
+        self.native = None
         self.answer = True  # the button pressed in "Quit offload?"
 
     def create_confirmation_dialog(self, title, message):
@@ -88,7 +89,7 @@ class DesktopTests(Base):
 
         fake = FakeWebview(during)
         with mock.patch.dict(sys.modules, {"webview": fake, "pystray": None}):
-            self.assertEqual(desktop.run(self.app(), 8830), 0)
+            self.assertEqual(desktop.run(self.app, 8830), 0)
         self.assertIn("cards", seen["state"])
         self.assertEqual((fake.options["width"], fake.options["height"]), desktop.SIZE)
         with self.assertRaises(OSError):
@@ -97,7 +98,7 @@ class DesktopTests(Base):
     def test_window_size_is_remembered(self):
         fake = FakeWebview()
         with mock.patch.dict(sys.modules, {"webview": fake, "pystray": None}):
-            desktop.run(self.app(), 8830)
+            desktop.run(self.app, 8830)
         self.assertEqual(desktop.Remembered().size, (1000, 700))
 
     def test_the_icon_has_every_size_windows_asks_for(self):
@@ -118,8 +119,52 @@ class DesktopTests(Base):
 
     def test_without_the_extra_packages_it_says_what_to_install(self):
         with mock.patch.dict(sys.modules, {"webview": None}), mock.patch("sys.stderr") as err:
-            self.assertEqual(desktop.run(self.app(), 8830), 1)
+            self.assertEqual(desktop.run(self.app, 8830), 1)
         self.assertIn("offload[app]", "".join(c.args[0] for c in err.write.call_args_list))
+
+
+class OneAtATimeTests(Base):
+    def test_only_one_can_hold_the_lock(self):
+        first = single.claim()
+        self.assertIsNone(single.claim())
+        first.release()
+        second = single.claim()
+        self.assertIsNotNone(second)
+        second.release()
+
+    def test_a_second_start_shows_the_first_window(self):
+        first_app, shown = self.app(), []
+
+        def during(window):
+            first_app.show_window = lambda: shown.append(True)
+            second = FakeWebview()
+            with mock.patch.dict(sys.modules, {"webview": second}):
+                self.assertEqual(desktop.run(self.app, 8840), 0)
+            self.assertEqual(second.options, {})  # no second window
+            with mock.patch("webbrowser.open") as browser, mock.patch("builtins.print"):
+                server.serve(self.app, 8840)  # python -m offload does the same
+            browser.assert_not_called()
+
+        with mock.patch.dict(sys.modules, {"webview": FakeWebview(during), "pystray": None}):
+            desktop.run(lambda: first_app, 8840)
+        self.assertEqual(len(shown), 2)
+
+    def test_the_app_opens_the_browser_version_that_is_already_running(self):
+        lock = single.claim()
+        self.addCleanup(lock.release)
+        running, _ = server.bind(self.app(), 8850)
+        self.addCleanup(running.server_close)
+        self.addCleanup(running.shutdown)
+        threading.Thread(target=running.serve_forever, daemon=True).start()
+        lock.tell(running.server_port)
+        with mock.patch.dict(sys.modules, {"webview": FakeWebview()}), mock.patch("webbrowser.open") as browser:
+            self.assertEqual(desktop.run(self.app, 8850), 0)
+        browser.assert_called_once_with(f"http://127.0.0.1:{running.server_port}/")
+
+    def test_one_that_does_not_answer_gives_up_after_a_while(self):
+        lock = single.claim()
+        self.addCleanup(lock.release)
+        self.assertEqual(single.claim_or_wake(patience=0), (None, None))
 
 
 class TrayTests(Base):

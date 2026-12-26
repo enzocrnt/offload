@@ -153,7 +153,7 @@ def cmd_dashboard(args) -> int:
     cfg = _load(args)
     if args.watch:
         cfg.extra_paths = [*cfg.extra_paths, *[Path(p).resolve() for p in args.watch]]
-    serve(App(cfg), args.port or cfg.port, open_browser=not args.no_browser)
+    serve(lambda: App(cfg), args.port or cfg.port, open_browser=not args.no_browser)
     return 0
 
 
@@ -162,7 +162,7 @@ def cmd_app(args) -> int:
     from .app import App
 
     cfg = _load(args)
-    return desktop.run(App(cfg), args.port or cfg.port)
+    return desktop.run(lambda: App(cfg), args.port or cfg.port)
 
 
 def cmd_demo(args) -> int:
@@ -191,11 +191,13 @@ def cmd_demo(args) -> int:
         )
         config_mod.save(cfg)
     _say(f"Demo files live in {base}")
-    app = App(cfg, demo_dir=base)
+    def make_app() -> App:
+        return App(cfg, demo_dir=base)
+
     if args.app:
         from . import desktop
-        return desktop.run(app, args.port or 8765)
-    serve(app, args.port or 8765, open_browser=not args.no_browser)
+        return desktop.run(make_app, args.port or 8765)
+    serve(make_app, args.port or 8765, open_browser=not args.no_browser)
     return 0
 
 

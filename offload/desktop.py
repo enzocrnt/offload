@@ -11,7 +11,10 @@ import json
 import os
 import sys
 import threading
+import webbrowser
+from typing import Callable
 
+from . import single
 from .app import App
 from .paths import home
 from .server import WEB, bind
@@ -55,9 +58,9 @@ class Remembered:
 def _tray_image():
     from PIL import Image
 
-    img = Image.open(ICON)
-    img.size = (32, 32)  # the picture in the file made for this size, not a shrunken big one
-    return img.convert("RGBA")
+    with Image.open(ICON) as img:
+        img.size = (32, 32)  # the picture in the file made for this size, not a shrunken big one
+        return img.convert("RGBA")
 
 
 def _own_taskbar_button() -> None:
@@ -88,6 +91,31 @@ def _in_front() -> bool:
     return pid.value == os.getpid()
 
 
+def _raise(window) -> None:
+    """Put the window above the others, even when Windows won't also give it the keyboard.
+
+    pywebview's own on_top changes the window from the wrong thread, which can freeze it.
+    """
+    if os.name != "nt" or not getattr(window, "native", None):
+        return
+    import ctypes
+    from ctypes import wintypes
+    place = ctypes.windll.user32.SetWindowPos
+    place.argtypes = [wintypes.HWND, wintypes.HWND, *[ctypes.c_int] * 4, wintypes.UINT]
+    hwnd = window.native.Handle.ToInt64()
+    for where in (-1, -2):  # HWND_TOPMOST, then HWND_NOTOPMOST
+        place(hwnd, where, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x4000)  # no size, move or focus; don't wait
+
+
+def _say(message: str) -> None:
+    """A message for someone who has no console to read."""
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, message, TITLE, 0x40)
+    else:
+        print(message, file=sys.stderr)
+
+
 class Desktop:
     """The window, the tray icon, and what closing and quitting mean."""
 
@@ -116,6 +144,7 @@ class Desktop:
         if self.pystray:
             self._start_tray()
         self.app.on_finished.append(self.finished)
+        self.app.show_window = self.show
         try:
             # Keep the page's own storage between runs, in offload's folder.
             self.webview.start(private_mode=False, storage_path=str(home() / "webview"),
@@ -128,6 +157,7 @@ class Desktop:
         self.window.show()
         if self.shape == "minimized":  # only then: restoring would also shrink a maximized window
             self.window.restore()
+        _raise(self.window)
 
     def closing(self) -> bool | None:
         """The window's X: hide it, unless offload is quitting. Returning False keeps it open."""
@@ -189,12 +219,16 @@ class Desktop:
             self._asking.release()
 
 
-def run(app: App, port: int = 8765) -> int:
-    """Show the dashboard in a window. Returns when offload quits."""
+def run(make_app: Callable[[], App], port: int = 8765) -> int:
+    """Show the dashboard in a window. Returns when offload quits. The app is made once this
+    is the only offload, so it never reads files that another one is still writing."""
     try:
         import webview
     except ImportError:
-        print(MISSING, file=sys.stderr)
+        if sys.stderr:
+            print(MISSING, file=sys.stderr)
+        else:
+            _say(MISSING)
         return 1
     try:
         import pystray
@@ -202,7 +236,17 @@ def run(app: App, port: int = 8765) -> int:
         pystray = None
 
     _own_taskbar_button()
+    claim, other = single.claim_or_wake()
+    if claim is None:
+        if other is None:
+            _say(single.STUCK)
+            return 1
+        if not other["shown"]:  # it's running in the browser: open that
+            webbrowser.open(f"http://127.0.0.1:{other['port']}/")
+        return 0
+    app = make_app()
     server, url = bind(app, port)
+    claim.tell(app.port)
     app.desktop = True
     app.start()
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.3}, daemon=True).start()
@@ -211,6 +255,7 @@ def run(app: App, port: int = 8765) -> int:
     finally:
         server.shutdown()
         server.server_close()
+        claim.release()
     return 0
 
 
