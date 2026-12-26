@@ -14,9 +14,11 @@ import threading
 
 from .app import App
 from .paths import home
-from .server import bind
+from .server import WEB, bind
 
 TITLE = "offload"
+APP_ID = "enzocrnt.offload"  # how Windows tells apps apart on the taskbar
+ICON = WEB / "brand" / "offload.ico"
 SIZE = (1280, 860)
 MIN_SIZE = (420, 560)
 MISSING = 'The app window needs a few extra packages: pip install "offload[app]"'
@@ -51,11 +53,18 @@ class Remembered:
 
 
 def _tray_image():
-    from PIL import Image, ImageDraw
+    from PIL import Image
 
-    img = Image.new("RGBA", (64, 64))
-    ImageDraw.Draw(img).rounded_rectangle((2, 2, 61, 61), 15, fill="#2C5AF0")
-    return img
+    img = Image.open(ICON)
+    img.size = (32, 32)  # the picture in the file made for this size, not a shrunken big one
+    return img.convert("RGBA")
+
+
+def _own_taskbar_button() -> None:
+    """Tell Windows this is offload, not "Python", so it gets its own button and icon."""
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
 
 
 def _windows_is_closing() -> bool:
@@ -107,7 +116,8 @@ class Desktop:
         self.app.on_finished.append(self.finished)
         try:
             # Keep the page's own storage between runs, in offload's folder.
-            self.webview.start(private_mode=False, storage_path=str(home() / "webview"))
+            self.webview.start(private_mode=False, storage_path=str(home() / "webview"),
+                               icon=str(ICON))
         finally:
             if self.tray:
                 self.tray.stop()
@@ -186,6 +196,7 @@ def run(app: App, port: int = 8765) -> int:
     except Exception:  # not installed, or a Linux desktop without a tray: closing quits instead
         pystray = None
 
+    _own_taskbar_button()
     server, url = bind(app, port)
     app.desktop = True
     app.start()

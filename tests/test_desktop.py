@@ -100,6 +100,15 @@ class DesktopTests(Base):
             desktop.run(self.app(), 8830)
         self.assertEqual(desktop.Remembered().size, (1000, 700))
 
+    def test_the_icon_has_every_size_windows_asks_for(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("needs Pillow")
+        with Image.open(desktop.ICON) as img:
+            self.assertLessEqual({(n, n) for n in (16, 24, 32, 48, 256)}, img.ico.sizes())
+        self.assertEqual(desktop._tray_image().size, (32, 32))
+
     def test_a_silly_saved_size_is_ignored(self):
         file = self.home / "window.json"
         file.write_text('{"width": 5, "height": 5}', encoding="utf-8")

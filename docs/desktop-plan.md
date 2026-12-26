@@ -7,7 +7,7 @@ for real, commits it, and adds a note at the bottom.
 
 - [x] 1. offload opens in its own window with the same dashboard and styling. No cmd window, no browser tab.
 - [x] 2. A tray icon: closing the window hides it there and offload keeps watching for cards. Right-click has Open and Quit. Quit asks first if a copy or upload is running.
-- [ ] 3. The logo is the icon for the app, window, taskbar and tray.
+- [x] 3. The logo is the icon for the app, window, taskbar and tray.
 - [ ] 4. Opening it twice brings back the first window instead of starting a second offload.
 - [ ] 5. Google sign-in opens the normal browser, then the app shows it's connected.
 - [ ] 6. The layout works at small window sizes.
@@ -46,3 +46,8 @@ hidden from another thread just after it returns. When Windows shuts down the wi
 close, or it would block the shutdown. Quitting stops the copy first and waits for its half-copied
 file to be cleaned up. The app sends its own alerts from the tray, so the page's browser alerts are
 off there. Testing tip: pystray makes two hidden windows and only the first one listens for clicks.
+
+**Round 3: the icon.** `tools/make_icon.py` draws the SVG logo with Edge and saves nine sizes in
+`offload.ico`. Windows groups taskbar buttons by an app ID, so without our own ID offload would sit
+under Python. The test also showed that a maximized window's size was saved as its normal size, so
+the window now remembers "maximized" separately.
