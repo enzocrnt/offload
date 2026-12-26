@@ -9,7 +9,7 @@ for real, commits it, and adds a note at the bottom.
 - [x] 2. A tray icon: closing the window hides it there and offload keeps watching for cards. Right-click has Open and Quit. Quit asks first if a copy or upload is running.
 - [x] 3. The logo is the icon for the app, window, taskbar and tray.
 - [x] 4. Opening it twice brings back the first window instead of starting a second offload.
-- [ ] 5. Google sign-in opens the normal browser, then the app shows it's connected.
+- [x] 5. Google sign-in opens the normal browser, then the app shows it's connected.
 - [ ] 6. The layout works at small window sizes.
 - [ ] 7. "Start with Windows" in Settings, off by default.
 - [ ] 8. PyInstaller builds offload.exe, and it opens and backs up the demo card.
@@ -57,3 +57,8 @@ it even after a crash. The browser version uses the same lock, since an app and 
 both back up the same card. The app object is made only after getting the lock, or it could load an
 upload list the first copy is still saving. pywebview's `on_top` changes the window from the wrong
 thread and froze it, so `_raise` asks Windows directly.
+
+**Round 5: Google sign-in.** pywebview hands `window.open` to the normal browser by itself, so the
+only thing missing was the way back: once Google says yes, offload brings its window to the front.
+Tested with the demo's pretend account and a real click; not tried on a real Google account from
+the app. Testing tip: `webview.settings["REMOTE_DEBUGGING_PORT"]` lets a test click inside the window.

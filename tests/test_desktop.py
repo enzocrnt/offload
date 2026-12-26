@@ -167,6 +167,34 @@ class OneAtATimeTests(Base):
         self.assertEqual(single.claim_or_wake(patience=0), (None, None))
 
 
+class SignInTests(Base):
+    def visit(self, app, query):
+        running, url = server.bind(app, 8860)
+        self.addCleanup(running.server_close)
+        self.addCleanup(running.shutdown)
+        threading.Thread(target=running.serve_forever, daemon=True).start()
+        with urllib.request.urlopen(f"{url}oauth/google?{query}", timeout=5) as r:
+            return r.read().decode()
+
+    def demo_app(self):
+        app = App(Config(), demo_dir=self.home / "demo")
+        self.back = threading.Event()
+        app.show_window = self.back.set
+        return app
+
+    def test_the_window_comes_back_after_signing_in(self):
+        app = self.demo_app()
+        self.assertIn("Google Drive is connected", self.visit(app, "state=demo&code=demo"))
+        self.assertTrue(app.drive.connected)
+        self.assertTrue(self.back.wait(5))
+
+    def test_saying_no_to_google_leaves_the_browser_in_front(self):
+        app = self.demo_app()
+        self.assertIn("try again from Settings", self.visit(app, "error=access_denied"))
+        self.assertFalse(app.drive.connected)
+        self.assertFalse(self.back.wait(2))
+
+
 class TrayTests(Base):
     def setUp(self):
         super().setUp()

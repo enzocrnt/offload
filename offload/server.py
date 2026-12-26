@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import webbrowser
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -225,6 +226,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 email = self.app.drive_signed_in(state, code)
                 ok, text = True, f"Google Drive is connected{f' as {email}' if email else ''}. You can close this tab."
+                if self.app.show_window:  # the app: come back to it once this page has been seen
+                    threading.Timer(1.5, self.app.show_window).start()
             except DriveError as e:
                 ok, text = False, str(e)
         page = (f"<!doctype html><meta charset=utf-8><title>offload</title><body style=\"font:16px system-ui;"
