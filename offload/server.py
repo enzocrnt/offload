@@ -263,6 +263,9 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    # The page asks for 20-odd files at once. With Python's usual 5 waiting places, a busy moment
+    # turns some away, and one missing file leaves the page empty.
+    request_queue_size = 128
 
     def handle_error(self, request, client_address) -> None:
         # A browser that leaves the page mid-reply isn't a problem worth a traceback.

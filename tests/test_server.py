@@ -1,6 +1,7 @@
 import http.client
 import json
 import re
+import socket
 import threading
 import unittest
 from unittest import mock
@@ -59,6 +60,13 @@ class ServerTests(Temp):
         with mock.patch.object(server, "open_folder") as opened:
             self.assertEqual(self.request("POST", "/api/open", {"data": True}, headers)[0], 200)
         opened.assert_called_once_with(str(home()))
+
+    def test_a_burst_of_requests_can_wait_while_offload_is_busy(self):
+        busy = Server(("127.0.0.1", 0), Handler)  # never answers: like a server that's busy
+        self.addCleanup(busy.server_close)
+        for _ in range(24):
+            waiting = socket.create_connection(busy.server_address, timeout=5)
+            self.addCleanup(waiting.close)
 
     def test_requests_for_other_hosts_are_refused(self):
         self.assertEqual(self.request("GET", "/api/state", headers={"Host": f"evil.example:{self.port}"})[0], 403)

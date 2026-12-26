@@ -118,6 +118,16 @@
   <dialog id="picker" class="picker"></dialog>
   <dialog id="confirm" class="confirm"></dialog>
 
+  <script>
+    // If one of the page's files didn't arrive, nothing would run: load the page again (3 tries at most).
+    addEventListener("error", (e) => {
+      if (e.target.tagName !== "SCRIPT") return;
+      const tries = Number(sessionStorage.getItem("offload.tries") || 0);
+      if (tries >= 3) return;
+      sessionStorage.setItem("offload.tries", tries + 1);
+      setTimeout(() => location.reload(), 700);
+    }, true);
+  </script>
   <script type="module" src="/static/js/main.js"></script>
 </body>
 </html>

@@ -26,6 +26,7 @@ All notable changes to offload. Versions follow [semantic versioning](https://se
 
 ### Fixed
 - Logs and About in the sidebar led nowhere.
+- The page could open empty when the computer was busy. offload now lets more requests wait, and the page tries again if a file is missing.
 - The "Save changes" bar in Settings was at the bottom of the page instead of the window, so it was easy to miss.
 - A backup's history is saved before it says it's finished, so closing offload right away can't lose it.
 - The README said how files are named and how phone alerts work twice, once out of date.

@@ -14,4 +14,5 @@ addPage("dashboard", dashboard);
 addPage("settings", settings);
 addPage("logs", logs);
 addPage("about", about);
+sessionStorage.removeItem("offload.tries"); // every file arrived: see the end of index.html
 start();
