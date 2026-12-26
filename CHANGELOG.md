@@ -12,6 +12,8 @@ All notable changes to offload. Versions follow [semantic versioning](https://se
 - An icon by the clock: closing the window keeps offload watching for cards, with an alert when one is safe to format. Quit asks first if a copy or upload is running.
 - **Start with Windows** in Settings, off by default.
 - Only one offload runs at a time: opening it again brings back the first one.
+- **Logs page:** past offloads by day, with each drive, speed and any problems, plus the full activity feed. Search it, or show problems only.
+- **About page:** version, what's switched on, where offload keeps its files, and links. "Copy details" is for bug reports and leaves out your folders.
 - The dashboard works in small windows, down to 420 pixels wide.
 - A PyInstaller recipe that builds a one-file `offload.exe`. It isn't signed yet, so Windows can block it.
 - **Share to Google Drive.** After a backup, one click uploads the shoot to a new Drive folder and gives you a link: copy it, show it as a QR code, or get it on your phone. Works for older shoots from Recent offloads too.
@@ -23,6 +25,7 @@ All notable changes to offload. Versions follow [semantic versioning](https://se
 - The Save bar in Settings turns green and says "Settings saved." when saving works.
 
 ### Fixed
+- Logs and About in the sidebar led nowhere.
 - The "Save changes" bar in Settings was at the bottom of the page instead of the window, so it was easy to miss.
 - A backup's history is saved before it says it's finished, so closing offload right away can't lose it.
 - The README said how files are named and how phone alerts work twice, once out of date.

@@ -1,4 +1,5 @@
 // The buttons under the photo: eject the card, open its folder, rename the shoot.
+import { toast } from "./toasts.js";
 import { ACTIVE, esc, icon, onAction, plural, post, setHTML } from "./util.js";
 import { confirmBox, promptBox } from "./dialogs.js";
 import { setProblem } from "./hero.js";
@@ -64,7 +65,7 @@ onAction("eject", async (el) => {
 
 onAction("open-job", async (el) => {
   const res = await post("/api/open", { job_id: el.dataset.job });
-  if (!res.ok) tell(res.error || "Couldn't open the folder.", "bad");
+  if (!res.ok) toast(res.error || "Couldn't open the folder.", "error"); // also used on the Logs page
 });
 
 onAction("rename", async (el) => {

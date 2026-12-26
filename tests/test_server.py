@@ -1,11 +1,14 @@
 import http.client
 import json
+import re
 import threading
 import unittest
+from unittest import mock
 
-from offload import thumbs
+from offload import server, thumbs
 from offload.app import App
 from offload.config import Config
+from offload.paths import home
 from offload.server import Handler, Server
 from tests.test_copy_and_jobs import Temp
 
@@ -41,6 +44,21 @@ class ServerTests(Temp):
         self.assertEqual(self.request("GET", "/")[:2], (200, "text/html; charset=utf-8"))
         self.assertEqual(self.request("GET", "/static/js/main.js")[:2], (200, "text/javascript; charset=utf-8"))
         self.assertEqual(self.request("GET", "/static/../server.py")[0], 404)
+
+    def test_every_page_in_the_sidebar_exists(self):
+        page = (server.WEB / "index.html").read_text(encoding="utf-8")
+        added = set(re.findall(r'addPage\("(\w+)"', (server.WEB / "js" / "main.js").read_text(encoding="utf-8")))
+        links = set(re.findall(r'data-page="(\w+)"', page))
+        self.assertEqual(links, {"dashboard", "settings", "logs", "about"})
+        self.assertEqual(links, added)
+        for name in links:
+            self.assertIn(f'id="page-{name}"', page)
+
+    def test_the_about_page_can_open_offloads_own_folder(self):
+        headers = {"Content-Type": "application/json"}
+        with mock.patch.object(server, "open_folder") as opened:
+            self.assertEqual(self.request("POST", "/api/open", {"data": True}, headers)[0], 200)
+        opened.assert_called_once_with(str(home()))
 
     def test_requests_for_other_hosts_are_refused(self):
         self.assertEqual(self.request("GET", "/api/state", headers={"Host": f"evil.example:{self.port}"})[0], 403)

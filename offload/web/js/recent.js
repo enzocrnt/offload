@@ -43,7 +43,7 @@ export function renderOffloads(el, history, s) {
   setHTML(el, `<div class="panel-head"><h2>Recent offloads</h2>${list.length ? `<a class="see-all" href="#/logs">See all${icon("chevron")}</a>` : ""}</div>${body}`);
 }
 
-const levelIcon = { ok: "check", warn: "alert", error: "x", info: "" };
+export const levelIcon = { ok: "check", warn: "alert", error: "x", info: "" };
 
 export function feedItem(a, now) {
   return `<li class="feed-${a.level}" data-key="a${a.seq}"><span class="f-dot">${levelIcon[a.level] ? icon(levelIcon[a.level]) : ""}</span>

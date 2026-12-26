@@ -98,6 +98,7 @@ The result is `dist/offload.exe`. It isn't signed, so Windows may warn about it,
 - **Eject the card** when it's safe, **View files** in your file manager, and a list of recent offloads and everything that happened.
 - **Know when it's done** without watching: progress in the browser tab, a chime and confetti, desktop alerts, and phone alerts.
 - **Share to Google Drive** after a backup: see [Google Drive](#google-drive).
+- **Logs:** every past offload, with where it went and any problems, and everything offload did. Search it, or show problems only.
 - **Settings:** add, rename, turn off or remove backup drives with a folder browser, choose how many checked copies make a card safe, and choose whether to start and eject cards on their own.
 
 ## How it keeps your photos safe
@@ -200,7 +201,6 @@ Plain Python with no required packages: a tiny EXIF reader, a multi-destination 
 ## Next up
 
 - Folder and file naming presets in Settings, with a live preview
-- Logs and About pages
 - Preview gallery: a shareable web gallery of the shoot, ready when the copy finishes
 - Cloud copy (Cloudflare R2 / Backblaze B2) as a third destination
 - Sharing to other places: Dropbox, OneDrive, iCloud

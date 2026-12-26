@@ -271,7 +271,7 @@ onRender((st) => {
 // ----- the link ------------------------------------------------------------------------
 const findShare = (id) => store.state && (store.state.shares || []).find((x) => x.id === id);
 
-async function copyText(text) {
+export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
     return true;

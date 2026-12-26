@@ -2,6 +2,8 @@
 import { addPage, start } from "./shell.js";
 import * as dashboard from "./dashboard.js";
 import * as settings from "./settings.js";
+import * as logs from "./logs.js";
+import * as about from "./about.js";
 import "./toasts.js";
 import "./celebrate.js";
 import "./tab.js";
@@ -10,4 +12,6 @@ import "./share.js";
 
 addPage("dashboard", dashboard);
 addPage("settings", settings);
+addPage("logs", logs);
+addPage("about", about);
 start();

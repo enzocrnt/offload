@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 from . import browse, notify, single, thumbs
 from .app import App
 from .gdrive import DriveError
+from .paths import home
 
 WEB = Path(__file__).parent / "web"
 # Set here because Windows' registry can map .js to text/plain, which breaks JavaScript modules.
@@ -240,13 +241,15 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, page.encode(), "text/html; charset=utf-8")
 
     def _open(self, body: dict) -> None:
-        """Open a folder in Explorer: only a job's shoot folder or a backup drive folder."""
+        """Open a folder in Explorer: only a job's shoot folder, a backup drive folder or offload's own."""
         path = None
         if body.get("job_id"):
             path = self.app.open_path_for(str(body["job_id"]))
         elif body.get("share") and self.app.drive.demo:  # the demo's pretend Drive is a folder
             s = self.app.shares.get(str(body["share"]))
             path = str(self.app.drive.root / s["folder_id"]) if s and s.get("folder_id") else None
+        elif body.get("data") is True:
+            path = str(home())
         elif body.get("dest") is not None:
             dests = self.app.cfg.destinations
             i = int(body["dest"])
