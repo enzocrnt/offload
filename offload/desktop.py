@@ -97,7 +97,7 @@ class Desktop:
         self.window = None
         self.tray = None
         self.quitting = False
-        self.minimized = False
+        self.shape = "normal"  # or "minimized" or "maximized"
         self._asking = threading.Lock()
 
     # ----- the window -------------------------------------------------------------------
@@ -106,11 +106,13 @@ class Desktop:
         width, height = self.remembered.size
         self.window = self.webview.create_window(
             TITLE, url, width=width, height=height, min_size=MIN_SIZE,
-            background_color="#090B10", text_select=True)
+            background_color="#090B10", text_select=True, maximized=bool(self.remembered.data.get("maximized")))
+        if self.remembered.data.get("maximized"):
+            self.shape = "maximized"
         self.window.events.closing += self.closing
-        self.window.events.minimized += lambda: setattr(self, "minimized", True)
-        self.window.events.restored += lambda: setattr(self, "minimized", False)
-        self.window.events.maximized += lambda: setattr(self, "minimized", False)
+        self.window.events.minimized += lambda: setattr(self, "shape", "minimized")
+        self.window.events.restored += lambda: setattr(self, "shape", "normal")
+        self.window.events.maximized += lambda: setattr(self, "shape", "maximized")
         if self.pystray:
             self._start_tray()
         self.app.on_finished.append(self.finished)
@@ -124,12 +126,15 @@ class Desktop:
 
     def show(self) -> None:
         self.window.show()
-        if self.minimized:  # only then: restoring would also shrink a maximized window
+        if self.shape == "minimized":  # only then: restoring would also shrink a maximized window
             self.window.restore()
 
     def closing(self) -> bool | None:
         """The window's X: hide it, unless offload is quitting. Returning False keeps it open."""
-        self.remembered.save(width=self.window.width, height=self.window.height)
+        if self.shape == "normal":  # a maximized window's size would open as a too-big normal one
+            self.remembered.save(width=self.window.width, height=self.window.height, maximized=False)
+        elif self.shape == "maximized":
+            self.remembered.save(maximized=True)
         if self.quitting or not self.tray or _windows_is_closing():
             return None
         # The window waits for this function, so hiding it has to happen just after.

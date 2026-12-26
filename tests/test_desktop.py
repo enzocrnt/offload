@@ -190,9 +190,16 @@ class TrayTests(Base):
         self.d.finished(self.job("done"))
         self.assertEqual(self.tray.notify.call_count, 1)
 
+    def test_a_maximized_window_keeps_its_normal_size_for_later(self):
+        self.close()
+        self.window.width, self.window.height, self.d.shape = 1936, 1216, "maximized"
+        self.close()
+        self.assertEqual(desktop.Remembered().size, (1000, 700))
+        self.assertTrue(desktop.Remembered().data["maximized"])
+
     def test_showing_only_restores_a_minimized_window(self):
         self.d.show()
-        self.d.minimized = True
+        self.d.shape = "minimized"
         self.d.show()
         self.assertEqual(self.window.did, ["show", "show", "restore"])
 
