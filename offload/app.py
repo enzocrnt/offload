@@ -210,10 +210,10 @@ class App:
 
             with self.files_lock:
                 job.run(update)
-            if job.started:
-                self._finished(job)
-                if job.state == "done" and self.cfg.auto_eject:
-                    self.eject(job.card.id)
+                if job.started:
+                    self._finished(job)  # still holding the lock, so quitting waits for the history
+            if job.started and job.state == "done" and self.cfg.auto_eject:
+                self.eject(job.card.id)
             with self.lock:
                 entry = self.cards.get(job.card.id)
                 if entry and job.status is not None:

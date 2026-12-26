@@ -35,7 +35,8 @@ class AppTests(Temp):
         self.app._on_insert(self.card)
         self.assertTrue(wait(lambda: self.app.jobs and self.app.jobs[0].state not in ACTIVE
                              and not self.app.cards[self.card.id]["checking"]))
-        return self.app.jobs[0]
+        with self.app.files_lock:  # held until the history is written
+            return self.app.jobs[0]
 
     def test_plugging_in_a_card_copies_it_and_logs_it(self):
         job = self.plug_in_and_wait()
