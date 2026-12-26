@@ -61,7 +61,7 @@ h2 { font-size: clamp(28px, 4vw, 38px); text-align: center; margin-bottom: 36px;
 .under { max-width: 620px; margin: -22px auto 34px; color: var(--muted); text-align: center; }
 .ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: rgba(59, 108, 252, 0.14); color: var(--blue-hi); font-size: 20px; }
 
-.install ol { max-width: 760px; margin: 0 auto; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 14px; }
+.install ol { max-width: 760px; margin: 0 auto; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .install li { counter-increment: step; position: relative; padding: 20px 22px 20px 64px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
 .install li::before { content: counter(step); position: absolute; left: 20px; top: 19px; display: grid; place-items: center; width: 28px; height: 28px;
   border-radius: 50%; background: var(--blue); font: 600 14px var(--display); }
