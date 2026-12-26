@@ -13,8 +13,8 @@ for real, commits it, and adds a note at the bottom.
 - [x] 6. The layout works at small window sizes.
 - [x] 7. "Start with Windows" in Settings, off by default.
 - [ ] 8. PyInstaller builds offload.exe, and it opens and backs up the demo card.
-- [ ] 9. `python -m offload` still works in the browser, and the core still needs no extra packages.
-- [ ] 10. New code has tests, and the README and changelog are updated.
+- [x] 9. `python -m offload` still works in the browser, and the core still needs no extra packages.
+- [x] 10. New code has tests, and the README and changelog are updated.
 
 ## Rules
 
@@ -90,3 +90,12 @@ unneeded package left out, was blocked by Windows' *Smart App Control*, which st
 Microsoft's cloud doesn't recognise. There's no per-app exception, and rebuilding until one gets through
 isn't a fix. The recipe is back to the version that was tried. Still to test on the exe: the tray, Quit
 and the quiet start. Running offload with Python (`offload/start.pyw`) isn't affected.
+
+**Round 9: a shortcut, and the browser version.** Decided: open offload through the Python that's already
+installed, with a shortcut, and leave the exe unticked until it can be signed. `python -m offload shortcut`
+makes the icons (`offload/shortcut.py`). The shortcut carries the same app ID as the window, so a pinned icon
+and the open window share one taskbar button. Checked by opening one: own window, no console, and a second
+double-click starts nothing new. The browser version was run with pywebview, pystray and Pillow blocked:
+it opened the browser and backed up the demo card.
+
+**Round 10: tests and docs.** README and changelog cover the app, the shortcut, the switch and the exe.

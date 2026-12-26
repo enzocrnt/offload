@@ -62,6 +62,34 @@ The first time, offload asks where your photos should go: pick a folder (it sugg
 
 You can also save your drives from the terminal: `python -m offload init --dest "D:\Photos" --dest "E:\Backup"` on Windows, or `python3 -m offload init --dest /Volumes/SSD/Photos --dest ~/Pictures/Backup` on a Mac.
 
+## Use it as an app
+
+On Windows, offload can run in its own window instead of a browser tab, with an icon to open it. Install it with the `app` extra, then make the icon:
+
+```
+python -m pip install "offload[app] @ git+https://github.com/enzocrnt/offload"
+python -m offload shortcut
+```
+
+That puts an **offload** icon on your desktop and in the Start menu. No terminal window opens.
+
+- **Closing the window hides it** by the clock, where offload keeps watching for cards. Click the icon there to bring it back, or right-click it to **Quit**. If a copy or upload is running, it asks first.
+- **Start with Windows** is a switch in Settings, off by default. offload then waits by the clock when you sign in, without opening the window.
+- **Only one offload runs at a time.** Opening it again brings back the window you had.
+
+It's the same dashboard with the same settings, so you can switch between the app and `python -m offload` whenever you like.
+
+### One file, without Python
+
+`offload.exe` has Python inside, so nothing needs installing. There's no download yet, but you can build it on Windows from a copy of the code:
+
+```
+python -m pip install ".[app]" pyinstaller
+python -m PyInstaller --noconfirm tools/offload.spec
+```
+
+The result is `dist/offload.exe`. It isn't signed, so Windows may warn about it, and Windows 11's Smart App Control can block it completely. If it does, use the icon above instead of turning that protection off.
+
 ## The dashboard
 
 - **Live progress:** a hero that changes with each step, copy speed graph, time left, and a preview of each photo and clip as it's copied, with its camera, lens and settings.
@@ -131,7 +159,9 @@ Install the free [ntfy](https://ntfy.sh) app and subscribe to a hard-to-guess to
 | Command | What it does |
 | --- | --- |
 | `python -m offload` | Open the dashboard and watch for cards |
-| `python -m offload demo` | Try it with a fake card |
+| `python -m offload app` | Open the dashboard in its own window |
+| `python -m offload shortcut` | Put an icon on the desktop and in the Start menu (Windows) |
+| `python -m offload demo` | Try it with a fake card (add `--app` for its own window) |
 | `python -m offload run E: --shoot "Graduation"` | Offload a card from the terminal |
 | `python -m offload status E:` | Is this card safe to format? Exit code 0 means yes |
 | `python -m offload cards` | List cards that are plugged in |
@@ -164,6 +194,8 @@ Plain Python with no required packages: a tiny EXIF reader, a multi-destination 
 | `offload/ledger.py` | Remembers checked copies and decides "safe to format" |
 | `offload/job.py` | Runs one offload from start to finish |
 | `offload/app.py`, `server.py`, `web/` | The dashboard |
+| `offload/desktop.py`, `single.py` | The app window, the icon by the clock, and only one offload at a time |
+| `offload/startup.py`, `shortcut.py` | Start with Windows, and the desktop icon |
 
 ## Next up
 
@@ -172,7 +204,7 @@ Plain Python with no required packages: a tiny EXIF reader, a multi-destination 
 - Preview gallery: a shareable web gallery of the shoot, ready when the copy finishes
 - Cloud copy (Cloudflare R2 / Backblaze B2) as a third destination
 - Sharing to other places: Dropbox, OneDrive, iCloud
-- A one-file app for people who don't have Python
+- A signed `offload.exe` to download, for people who don't have Python
 
 ## License
 
