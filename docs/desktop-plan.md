@@ -82,3 +82,11 @@ folder, so the line has to find offload from anywhere: `offload/start.pyw` does 
 it opens the app. The switch isn't shown in the browser or in the demo. The tests and the real try-out
 used a separate registry key, never the real Run list. Trap when testing: killing offload can leave
 Edge's processes behind for a while, and the next test run then talks to those.
+
+**Round 8: offload.exe (not ticked: waiting for a decision).** `tools/offload.spec` builds one 24 MB file with
+Python inside. The first build was tried with Python hidden from it: it opened in its own window with no
+console, and backed up the demo card with all 50 files identical on both drives. The next build, with one
+unneeded package left out, was blocked by Windows' *Smart App Control*, which stops unsigned apps that
+Microsoft's cloud doesn't recognise. There's no per-app exception, and rebuilding until one gets through
+isn't a fix. The recipe is back to the version that was tried. Still to test on the exe: the tray, Quit
+and the quiet start. Running offload with Python (`offload/start.pyw`) isn't affected.

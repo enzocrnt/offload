@@ -269,10 +269,12 @@ def run(make_app: Callable[[], App], port: int = 8765, hidden: bool = False) -> 
 
 
 def main() -> int:
-    """The app's own way in (offload-app): no console, so no arguments to read."""
+    """The app's own way in: offload-app, start.pyw and offload.exe. "demo" as the first word
+    opens the demo; anything else goes to the "app" command."""
     from .cli import main as cli_main
 
-    return cli_main(["app", *sys.argv[1:]])
+    args = sys.argv[1:]
+    return cli_main(["demo", "--app", *args[1:]] if args[:1] == ["demo"] else ["app", *args])
 
 
 if __name__ == "__main__":

@@ -123,6 +123,20 @@ class DesktopTests(Base):
         self.assertIn("offload[app]", "".join(c.args[0] for c in err.write.call_args_list))
 
 
+class WayInTests(unittest.TestCase):
+    """What offload.exe, offload-app and start.pyw do with the words after them."""
+
+    def command(self, *words):
+        with mock.patch.object(sys, "argv", ["offload.exe", *words]), mock.patch("offload.cli.main") as main:
+            desktop.main()
+        return main.call_args.args[0]
+
+    def test_the_app_opens_unless_the_demo_is_asked_for(self):
+        self.assertEqual(self.command(), ["app"])
+        self.assertEqual(self.command("--hidden"), ["app", "--hidden"])
+        self.assertEqual(self.command("demo", "--dir", "x"), ["demo", "--app", "--dir", "x"])
+
+
 class OneAtATimeTests(Base):
     def test_only_one_can_hold_the_lock(self):
         first = single.claim()
